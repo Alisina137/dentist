@@ -1,0 +1,40 @@
+name: One-time Expo 57 patch alignment
+on:
+  push:
+    branches: [main]
+    paths:
+      - .github/workflows/sdw-expo-lock-repair.yml
+permissions:
+  contents: write
+jobs:
+  patch:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: true
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10.27.0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: pnpm
+          cache-dependency-path: pnpm-lock.yaml
+      - name: Install locked baseline
+        run: pnpm install --frozen-lockfile
+      - name: Align Expo SDK 57 patch and regenerate pnpm lockfile
+        run: pnpm --filter @dandanlink/mobile add 'expo@~57.0.34'
+      - name: Verify Expo SDK dependency compatibility
+        run: pnpm --filter @dandanlink/mobile exec expo install --check
+      - name: Push just the package and lockfile fix to main
+        run: |
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git config user.name "github-actions[bot]"
+          git add apps/mobile/package.json pnpm-lock.yaml
+          if git diff --cached --quiet; then
+            echo "Expo already aligned"
+          else
+            git commit -m "fix: align Expo 57 patch and regenerate pnpm lockfile"
+            git push origin HEAD:main
+          fi
