@@ -1,4 +1,4 @@
-# DandanLink v9.1 — adopt these four EXISTING free Render services.
+# DandanLink SDW v10 — adopt these four EXISTING free Render services.
 # All web traffic goes to the HTTPS Render API; only the API talks to Neon.
 # Production / healthcare pilot remains disabled; no Render Postgres resource.
 # First Blueprint sync must be REVIEWED and approved in the Render Dashboard.
@@ -11,8 +11,8 @@ services:
     region: ohio
     plan: free
     autoDeployTrigger: 'off'
-    buildCommand: corepack pnpm install --frozen-lockfile --prod=false && corepack pnpm --filter @dandanlink/api typecheck
-    startCommand: corepack pnpm --filter @dandanlink/api start
+    buildCommand: npx --yes pnpm@10.27.0 install --frozen-lockfile --prod=false && npx --yes pnpm@10.27.0 --filter @dandanlink/api typecheck
+    startCommand: npx --yes pnpm@10.27.0 --filter @dandanlink/api start
     healthCheckPath: /ready
     envVars:
       - key: NODE_VERSION
@@ -75,8 +75,8 @@ services:
     region: ohio
     plan: free
     autoDeployTrigger: 'off'
-    buildCommand: corepack pnpm install --frozen-lockfile --prod=false && corepack pnpm --filter @dandanlink/admin-web build
-    startCommand: 'corepack pnpm --filter @dandanlink/admin-web exec next start -H 0.0.0.0 -p ${PORT:-10000}'
+    buildCommand: npx --yes pnpm@10.27.0 install --frozen-lockfile --prod=false && npx --yes pnpm@10.27.0 --filter @dandanlink/admin-web build
+    startCommand: 'npx --yes pnpm@10.27.0 --filter @dandanlink/admin-web exec next start -H 0.0.0.0 -p ${PORT:-10000}'
     healthCheckPath: /
     envVars:
       - key: NODE_VERSION
@@ -93,8 +93,8 @@ services:
     region: ohio
     plan: free
     autoDeployTrigger: 'off'
-    buildCommand: corepack pnpm install --frozen-lockfile --prod=false && corepack pnpm --filter @dandanlink/clinic-web build
-    startCommand: 'corepack pnpm --filter @dandanlink/clinic-web exec next start -H 0.0.0.0 -p ${PORT:-10000}'
+    buildCommand: npx --yes pnpm@10.27.0 install --frozen-lockfile --prod=false && npx --yes pnpm@10.27.0 --filter @dandanlink/clinic-web build
+    startCommand: 'npx --yes pnpm@10.27.0 --filter @dandanlink/clinic-web exec next start -H 0.0.0.0 -p ${PORT:-10000}'
     healthCheckPath: /
     envVars:
       - key: NODE_VERSION
@@ -111,8 +111,8 @@ services:
     region: ohio
     plan: free
     autoDeployTrigger: 'off'
-    buildCommand: corepack pnpm install --frozen-lockfile --prod=false && corepack pnpm --filter @dandanlink/patient-web build
-    startCommand: 'corepack pnpm --filter @dandanlink/patient-web exec next start -H 0.0.0.0 -p ${PORT:-10000}'
+    buildCommand: npx --yes pnpm@10.27.0 install --frozen-lockfile --prod=false && npx --yes pnpm@10.27.0 --filter @dandanlink/patient-web build
+    startCommand: 'npx --yes pnpm@10.27.0 --filter @dandanlink/patient-web exec next start -H 0.0.0.0 -p ${PORT:-10000}'
     healthCheckPath: /
     envVars:
       - key: NODE_VERSION
