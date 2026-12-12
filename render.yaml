@@ -31,12 +31,14 @@ services:
         sync: false
       - key: BETTER_AUTH_SECRET
         generateValue: true
-      # Resend transactional HTTPS API; no SMTP ports or new paid resources.
+      # Mailjet Send API v3.1 over HTTPS on Render Free; sender address can be validated individually.
       - key: MAIL_TRANSPORT
-        value: resend-api
-      - key: RESEND_API_KEY
+        value: mailjet-api
+      - key: MAILJET_API_KEY
         sync: false
-      - key: RESEND_FROM_EMAIL
+      - key: MAILJET_SECRET_KEY
+        sync: false
+      - key: MAILJET_SENDER_EMAIL
         sync: false
       - key: DEV_SKIP_EMAIL_VERIFICATION
         value: 'false'
