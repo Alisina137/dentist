@@ -14,7 +14,6 @@ services:
     buildCommand: corepack pnpm install --frozen-lockfile --prod=false && corepack pnpm --filter @dandanlink/api typecheck
     startCommand: corepack pnpm --filter @dandanlink/api start
     healthCheckPath: /ready
-    maxShutdownDelaySeconds: 40
     envVars:
       - key: NODE_VERSION
         value: 22.13.1
