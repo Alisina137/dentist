@@ -1,0 +1,10 @@
+# Phase 36 — Additive account lifecycle foundation
+Migration: 0023_clinic_account_lifecycle.sql. Phase 35 contract remains target policy, not a claim of runtime enforcement.
+- Application identity is separate from existing auth and clinic membership; approval alone creates no owner grant.
+- Reviews require active independent platform admin, current submitted revision and immutable decision history. MFA and evidence access must be enforced in API phases 37–38.
+- No-payment activation record requires approved application, scoped owner membership, approved clinic, active subscription and available plan; one activation per application, clinic, membership and subscription; deferred check requires state transition in same transaction. API phase 39 must implement all writes atomically and prohibit old direct owner/paid activation routes.
+- Staff credential records have tenant/identity binding, expiration, unique pending username/membership, consumed/revoked timestamps. Phase 41–42 must implement secure password hashing, one-time handoff, both credential changes, session revocation and all operational gates. This migration does not enable staff login.
+- Legacy manager/cashier memberships are queued for review without modifying grants. Existing support agents, roles, invoices and accounts are retained unchanged; Phase 40 must remove legacy runtime privileges. No automatic promotion or destructive change.
+- SQL migrations are authoritative for transition triggers, composite foreign keys and partial indexes; Drizzle declarations expose the new tables for future API implementation.
+- CI runs rollback-only synthetic PostgreSQL integration after migrations and before legacy HTTP tests. Production backup/0023 verification is a separate release gate. No native or JS mobile change is needed.
+- Rollback: revert application code to prior compatible commit; retain additive tables and audit data, do not drop applied migration history. Review deployment remains NO-GO for real clinical data until later security and external gates.

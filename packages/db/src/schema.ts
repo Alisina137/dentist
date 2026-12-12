@@ -928,3 +928,44 @@ export const patientPortalConsentEvent=pgTable("patient_consent_events",{
  actorId:text("actor_id").notNull().references(()=>user.id),
  createdAt:timestamp("created_at",{withTimezone:true}).notNull().defaultNow()
 },t=>[index("patient_consent_events_user_idx").on(t.userId,t.createdAt)]);
+
+/** PH36: additive ownership lifecycle. SQL migration owns transition triggers, partial indexes and composite FKs. */
+export const clinicOwnerApplication = pgTable("clinic_owner_applications", {
+ id:text("id").primaryKey(), applicantUserId:text("applicant_user_id").notNull().references(()=>user.id),
+ state:text("state").notNull().default("draft"), revision:integer("revision").notNull().default(1),
+ clinicDetails:jsonb("clinic_details").notNull().default({}),
+ attestedAt:timestamp("attested_at",{withTimezone:true}), submittedAt:timestamp("submitted_at",{withTimezone:true}),
+ createdAt:timestamp("created_at",{withTimezone:true}).notNull().defaultNow(), updatedAt:timestamp("updated_at",{withTimezone:true}).notNull().defaultNow()
+},t=>[uniqueIndex("owner_application_identity_idx").on(t.id,t.applicantUserId),index("owner_application_user_state_idx").on(t.applicantUserId,t.state),index("owner_application_review_queue_idx").on(t.state,t.submittedAt)]);
+export const clinicOwnerApplicationEvidence = pgTable("clinic_owner_application_evidence", {
+ id:text("id").primaryKey(), applicationId:text("application_id").notNull().references(()=>clinicOwnerApplication.id),
+ applicantUserId:text("applicant_user_id").notNull().references(()=>user.id), kind:text("kind").notNull(),
+ fileName:text("file_name").notNull(), mime:text("mime").notNull(), sizeBytes:integer("size_bytes").notNull(),
+ digest:text("digest").notNull(), storageReference:text("storage_reference").notNull(),
+ createdAt:timestamp("created_at",{withTimezone:true}).notNull().defaultNow()
+},t=>[index("owner_application_evidence_idx").on(t.applicationId)]);
+export const clinicOwnerApplicationReview = pgTable("clinic_owner_application_reviews", {
+ id:text("id").primaryKey(), applicationId:text("application_id").notNull().references(()=>clinicOwnerApplication.id),
+ applicationRevision:integer("application_revision").notNull(), reviewerUserId:text("reviewer_user_id").notNull().references(()=>platformAdmin.userId),
+ decision:text("decision").notNull(), reason:text("reason").notNull(), createdAt:timestamp("created_at",{withTimezone:true}).notNull().defaultNow()
+},t=>[uniqueIndex("owner_application_review_revision_idx").on(t.applicationId,t.applicationRevision),index("owner_application_reviews_idx").on(t.applicationId,t.createdAt)]);
+export const clinicOwnerActivation = pgTable("clinic_owner_activations", {
+ applicationId:text("application_id").primaryKey().references(()=>clinicOwnerApplication.id),
+ applicantUserId:text("applicant_user_id").notNull().references(()=>user.id), clinicId:text("clinic_id").notNull().unique().references(()=>clinic.id),
+ membershipId:text("membership_id").notNull().unique().references(()=>clinicMembership.id),
+ subscriptionId:text("subscription_id").notNull().unique().references(()=>clinicSubscription.id),
+ initialPlanVersionId:text("initial_plan_version_id").notNull().references(()=>planVersion.id), idempotencyKey:text("idempotency_key").notNull().unique(),
+ activatedAt:timestamp("activated_at",{withTimezone:true}).notNull().defaultNow()
+});
+export const clinicStaffCredential = pgTable("clinic_staff_credentials", {
+ id:text("id").primaryKey(), clinicId:text("clinic_id").notNull().references(()=>clinic.id), userId:text("user_id").notNull().references(()=>user.id),
+ membershipId:text("membership_id").notNull().references(()=>clinicMembership.id), issuedByUserId:text("issued_by_user_id").notNull().references(()=>user.id),
+ temporaryUsername:text("temporary_username").notNull(), temporaryPasswordHash:text("temporary_password_hash").notNull(),
+ state:text("state").notNull().default("pending"), createdAt:timestamp("created_at",{withTimezone:true}).notNull().defaultNow(),
+ expiresAt:timestamp("expires_at",{withTimezone:true}).notNull(), consumedAt:timestamp("consumed_at",{withTimezone:true}), revokedAt:timestamp("revoked_at",{withTimezone:true})
+},t=>[index("staff_credentials_clinic_state_idx").on(t.clinicId,t.state)]);
+export const clinicLegacyRoleReconciliation = pgTable("clinic_legacy_role_reconciliation", {
+ membershipId:text("membership_id").primaryKey().references(()=>clinicMembership.id), originalRole:text("original_role").notNull(),
+ state:text("state").notNull().default("pending"), reviewedBy:text("reviewed_by").references(()=>user.id),
+ reviewedAt:timestamp("reviewed_at",{withTimezone:true}), resolution:text("resolution")
+});
