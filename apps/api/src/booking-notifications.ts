@@ -1,6 +1,6 @@
 import {sqlClient} from "@dandanlink/db";
 import nodemailer from "nodemailer";
-import {gmailApiConfigured,sendViaGmailApi} from "./gmail-api.js";
+import {brevoConfigured,sendViaBrevoApi} from "./brevo-api.js";
 import {operationalAlerts} from "./phase30-observability.js";
 
 /** SMTP outbox worker. Never sends names, clinical notes, prices or
@@ -8,7 +8,7 @@ import {operationalAlerts} from "./phase30-observability.js";
  * Missing email provider configuration or consent does not undo the booking transaction.
  */
 function mailAvailable(){
- if(process.env.MAIL_TRANSPORT==="gmail-api")return gmailApiConfigured();
+ if(process.env.MAIL_TRANSPORT==="brevo-api")return brevoConfigured();
  return Boolean(process.env.SMTP_HOST&&process.env.SMTP_USER&&
   process.env.SMTP_PASSWORD&&process.env.SMTP_FROM);
 }
@@ -47,8 +47,8 @@ async function processOne(){
   const subject="DandanLink appointment update";
   const text="Your appointment status has changed. Sign in to your DandanLink account to review it: "+
    portal+"/appointments\n\nNo medical information is included in this message.";
-  if(process.env.MAIL_TRANSPORT==="gmail-api"){
-   await sendViaGmailApi({to:item.email,subject,text});
+  if(process.env.MAIL_TRANSPORT==="brevo-api"){
+   await sendViaBrevoApi({to:item.email,subject,text});
   }else{
    const transport=nodemailer.createTransport({
     host:process.env.SMTP_HOST,
@@ -69,7 +69,7 @@ async function processOne(){
   await sqlClient`UPDATE patient_booking_notifications SET
     status=${final?"failed":"pending"},
     available_at=now()+${delay}*interval '1 second',
-    last_error_code='SMTP_DELIVERY_FAILED' WHERE id=${item.id}`;
+    last_error_code='EMAIL_DELIVERY_FAILED' WHERE id=${item.id}`;
   if(final)operationalAlerts.recordSignal("notification_delivery_exhausted");
   console.error("[booking-notifications] email delivery failed; job retained for retry");
  }

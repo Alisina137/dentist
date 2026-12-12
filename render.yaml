@@ -31,16 +31,12 @@ services:
         sync: false
       - key: BETTER_AUTH_SECRET
         generateValue: true
-      # HTTPS Gmail API avoids outbound SMTP ports blocked on Render Free.
+      # Brevo transactional HTTP API works over HTTPS on Render Free.
       - key: MAIL_TRANSPORT
-        value: gmail-api
-      - key: GMAIL_FROM
+        value: brevo-api
+      - key: BREVO_API_KEY
         sync: false
-      - key: GMAIL_OAUTH_CLIENT_ID
-        sync: false
-      - key: GMAIL_OAUTH_CLIENT_SECRET
-        sync: false
-      - key: GMAIL_OAUTH_REFRESH_TOKEN
+      - key: BREVO_SENDER_EMAIL
         sync: false
       - key: DEV_SKIP_EMAIL_VERIFICATION
         value: 'false'
