@@ -1,0 +1,138 @@
+{
+  "schema": "dandanlink.phase35.approved-target.v1",
+  "status": "TARGET_ONLY_NOT_RUNTIME_ENFORCED",
+  "identity": {
+    "defaultState": "registered",
+    "registeredIsPrivilegedRole": false,
+    "verifiedEmailRequiredForApplication": true,
+    "patientProfileRequiresSeparateOnboarding": true
+  },
+  "roles": [
+    {
+      "id": "platform_admin",
+      "web": "admin-web",
+      "mobile": null,
+      "createdBy": "secure_platform_bootstrap"
+    },
+    {
+      "id": "clinic_owner",
+      "web": "clinic-web",
+      "mobile": "clinic-mobile",
+      "createdBy": "approved_application_then_plan_activation"
+    },
+    {
+      "id": "dentist",
+      "web": "clinic-web",
+      "mobile": "clinic-mobile",
+      "createdBy": "clinic_owner"
+    },
+    {
+      "id": "receptionist",
+      "web": "clinic-web",
+      "mobile": null,
+      "createdBy": "clinic_owner"
+    },
+    {
+      "id": "dental_assistant",
+      "web": "clinic-web",
+      "mobile": "clinic-mobile",
+      "createdBy": "clinic_owner"
+    },
+    {
+      "id": "patient",
+      "web": "patient-web",
+      "mobile": "patient-mobile",
+      "createdBy": "public_registration_and_patient_onboarding"
+    }
+  ],
+  "webApps": [
+    "admin-web",
+    "clinic-web",
+    "patient-web"
+  ],
+  "mobileExperiences": [
+    {
+      "id": "clinic-mobile",
+      "roles": [
+        "clinic_owner",
+        "dentist",
+        "dental_assistant"
+      ],
+      "targetPackage": "com.dandanlink.clinic"
+    },
+    {
+      "id": "patient-mobile",
+      "roles": [
+        "patient"
+      ],
+      "existingPackage": "com.dandanlink.patient"
+    }
+  ],
+  "ownerApplication": {
+    "states": [
+      "draft",
+      "submitted",
+      "needs_info",
+      "rejected",
+      "approved_pending_plan",
+      "activated"
+    ],
+    "allowedAdminDecisions": [
+      "approve",
+      "reject",
+      "needs_info"
+    ],
+    "planSelectionRequiresApproval": true,
+    "paymentRequired": false,
+    "refundWorkflowRequired": false,
+    "roleGrantOnlyOnPlanActivation": true,
+    "rejectedNeverGrantsOwner": true,
+    "adminDecisionRequiresMfa": true,
+    "clinicCanOperateWithoutActiveApproval": false
+  },
+  "staffProvisioning": {
+    "creatorRole": "clinic_owner",
+    "assignableRoles": [
+      "dentist",
+      "receptionist",
+      "dental_assistant"
+    ],
+    "publicStaffSignupAllowed": false,
+    "temporaryUsernameAndPassword": true,
+    "temporaryPasswordStoredInPlaintext": false,
+    "credentialsExpire": true,
+    "singleUseActivation": true,
+    "firstLoginRequiresUsernameChange": true,
+    "firstLoginRequiresPasswordChange": true,
+    "firstLoginCannotAccessAppBeforeCompletion": true,
+    "temporaryPasswordCannotBeReadAgain": true,
+    "roleAndTenantFromServerOnly": true
+  },
+  "authorization": {
+    "trustClientRole": false,
+    "trustClientClinicIdWithoutMembership": false,
+    "verifyActiveMembershipEveryProtectedRequest": true,
+    "verifyResourceClinicAndPatientScope": true,
+    "patientCanGrantClinicalAccess": false,
+    "clinicOwnerAutomaticallyClinician": false,
+    "dentistClinicalAccessRequiresVerifiedCredentials": true,
+    "receptionistCanReadClinicalCharts": false,
+    "assistantLimitedToAssignedTasks": true,
+    "platformAdminRoutineClinicalAccess": false,
+    "multiClinicSwitchReauthorizes": true,
+    "revokedRoleMustInvalidateSessions": true
+  },
+  "safeMigration": {
+    "deprecatedRoles": [
+      "manager",
+      "cashier",
+      "platform_support_agent"
+    ],
+    "autoPromoteLegacyManagerToOwner": false,
+    "autoMergeLegacyCashierWithoutReview": false,
+    "preserveAccounts": true,
+    "preserveClinicRecords": true,
+    "preserveLegacyInvoices": true,
+    "noDestructiveProductionChangesInPhase35": true
+  }
+}
