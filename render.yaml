@@ -1,0 +1,124 @@
+# DandanLink v9.1 — adopt these four EXISTING free Render services.
+# All web traffic goes to the HTTPS Render API; only the API talks to Neon.
+# Production / healthcare pilot remains disabled; no Render Postgres resource.
+# First Blueprint sync must be REVIEWED and approved in the Render Dashboard.
+services:
+  - type: web
+    name: dandanlink-api-alisina
+    repo: https://github.com/Alisina137/dentist
+    branch: main
+    runtime: node
+    region: ohio
+    plan: free
+    autoDeployTrigger: 'off'
+    buildCommand: corepack pnpm install --frozen-lockfile --prod=false && corepack pnpm --filter @dandanlink/api typecheck
+    startCommand: corepack pnpm --filter @dandanlink/api start
+    healthCheckPath: /ready
+    maxShutdownDelaySeconds: 40
+    envVars:
+      - key: NODE_VERSION
+        value: 22.13.1
+      - key: NODE_ENV
+        value: production
+      - key: API_BASE_URL
+        value: https://dandanlink-api-alisina.onrender.com
+      - key: ADMIN_WEB_URL
+        value: https://dandanlink-admin-alisina.onrender.com
+      - key: CLINIC_WEB_URL
+        value: https://dandanlink-clinic-alisina.onrender.com
+      - key: PATIENT_WEB_URL
+        value: https://dandanlink-patient-alisina.onrender.com
+      - key: DATABASE_URL
+        sync: false
+      - key: BETTER_AUTH_SECRET
+        generateValue: true
+      - key: SMTP_HOST
+        sync: false
+      - key: SMTP_USER
+        sync: false
+      - key: SMTP_PASSWORD
+        sync: false
+      - key: SMTP_FROM
+        sync: false
+      - key: SMTP_PORT
+        value: '587'
+      - key: SMTP_SECURE
+        value: 'false'
+      - key: DEV_SKIP_EMAIL_VERIFICATION
+        value: 'false'
+      - key: ALLOW_ADMIN_BOOTSTRAP
+        value: 'false'
+      - key: PH19_PILOT_RELEASE_ENABLED
+        value: 'false'
+      - key: PH19_LEGAL_PRIVACY_APPROVED
+        value: 'false'
+      - key: PH19_CLINICAL_REVIEW_APPROVED
+        value: 'false'
+      - key: PH19_HOSTING_SECURITY_APPROVED
+        value: 'false'
+      - key: PH19_BACKUP_RESTORE_APPROVED
+        value: 'false'
+      - key: PH19_PENETRATION_TEST_APPROVED
+        value: 'false'
+      - key: PH19_ACCESS_REVIEW_APPROVED
+        value: 'false'
+      - key: PH19_ALERTS_APPROVED
+        value: 'false'
+      - key: PH19_ACCESSIBILITY_RTL_APPROVED
+        value: 'false'
+      - key: PH19_PILOT_ROSTER_APPROVED
+        value: 'false'
+  - type: web
+    name: dandanlink-admin-alisina
+    repo: https://github.com/Alisina137/dentist
+    branch: main
+    runtime: node
+    region: ohio
+    plan: free
+    autoDeployTrigger: 'off'
+    buildCommand: corepack pnpm install --frozen-lockfile --prod=false && corepack pnpm --filter @dandanlink/admin-web build
+    startCommand: 'corepack pnpm --filter @dandanlink/admin-web exec next start -H 0.0.0.0 -p ${PORT:-10000}'
+    healthCheckPath: /
+    envVars:
+      - key: NODE_VERSION
+        value: 22.13.1
+      - key: NODE_ENV
+        value: production
+      - key: NEXT_PUBLIC_API_URL
+        value: https://dandanlink-api-alisina.onrender.com
+  - type: web
+    name: dandanlink-clinic-alisina
+    repo: https://github.com/Alisina137/dentist
+    branch: main
+    runtime: node
+    region: ohio
+    plan: free
+    autoDeployTrigger: 'off'
+    buildCommand: corepack pnpm install --frozen-lockfile --prod=false && corepack pnpm --filter @dandanlink/clinic-web build
+    startCommand: 'corepack pnpm --filter @dandanlink/clinic-web exec next start -H 0.0.0.0 -p ${PORT:-10000}'
+    healthCheckPath: /
+    envVars:
+      - key: NODE_VERSION
+        value: 22.13.1
+      - key: NODE_ENV
+        value: production
+      - key: NEXT_PUBLIC_API_URL
+        value: https://dandanlink-api-alisina.onrender.com
+  - type: web
+    name: dandanlink-patient-alisina
+    repo: https://github.com/Alisina137/dentist
+    branch: main
+    runtime: node
+    region: ohio
+    plan: free
+    autoDeployTrigger: 'off'
+    buildCommand: corepack pnpm install --frozen-lockfile --prod=false && corepack pnpm --filter @dandanlink/patient-web build
+    startCommand: 'corepack pnpm --filter @dandanlink/patient-web exec next start -H 0.0.0.0 -p ${PORT:-10000}'
+    healthCheckPath: /
+    envVars:
+      - key: NODE_VERSION
+        value: 22.13.1
+      - key: NODE_ENV
+        value: production
+      - key: NEXT_PUBLIC_API_URL
+        value: https://dandanlink-api-alisina.onrender.com
