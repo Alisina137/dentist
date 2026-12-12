@@ -17,7 +17,7 @@ const base={
  NODE_ENV:"production",API_BASE_URL:"https://api.example.org",
  CLINIC_WEB_URL:"https://clinic.example.org",ADMIN_WEB_URL:"https://admin.example.org",
  PATIENT_WEB_URL:"https://patient.example.org",
- BETTER_AUTH_SECRET:"SYNTHETIC_NOT_REAL_HIGH_ENTROPY_DemoExample_7b48SJk",
+ BETTER_AUTH_SECRET:"SafeRandomSyntheticOnlyNotForProduction_F4m9Xq8Yj2vW",
  DATABASE_URL:"postgresql://test:test@db.example.org/dandan?sslmode=require",
  MAIL_TRANSPORT:"brevo-api",BREVO_API_KEY:"fake_test_only_private_key",
  BREVO_SENDER_EMAIL:"verified@example.org",

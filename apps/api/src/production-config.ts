@@ -48,7 +48,7 @@ export function productionConfigurationIssues(env:NodeJS.ProcessEnv):string[]{
  if(mailTransport==="brevo-api"){
   if(!env.BREVO_API_KEY?.trim())issues.push("BREVO_API_KEY is required for Brevo API delivery");
   if(!env.BREVO_SENDER_EMAIL?.trim()||
-     !/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(env.BREVO_SENDER_EMAIL))
+     !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(env.BREVO_SENDER_EMAIL))
    issues.push("BREVO_SENDER_EMAIL must be a verified sender email address");
  }else if(mailTransport==="smtp"){
   for(const key of requiredMail)if(!env[key]?.trim())issues.push(key+" is required for verified account email in production");
