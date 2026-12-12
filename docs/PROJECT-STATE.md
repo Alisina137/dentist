@@ -1,8 +1,8 @@
 # DandanLink — project state
 
 Product specification: DandanLink v1.0 (13 November 2026).
-Engineering process: Software Development Workflow V5.
-Repository: Alisina137/dentist. Local IDE folder: dentist (usually C:\projects\dentist).
+Engineering process: Software Development Workflow **v10** (supersedes earlier editions).
+Repository: Alisina137/dentist. Local IDE folder: `D:\projects\dentist`.
 
 ## Current phase: PH14 verified patient identity, profile, consent and family authorization
 
@@ -374,3 +374,11 @@ See `docs/PH15-ACCEPTANCE.md` and CI checks including PH15 integration.
 - Existing Neon `little-flower-55373632` / `br-proud-meadow-bey8pedf` / `neondb`: read-only connection verified, 22 applied migrations, 2 existing auth accounts, 0 clinics. No migration or destructive action performed.
 - **Release status:** **INCOMPLETE / BLOCKED — user must securely enter Neon DATABASE_URL and verified SMTP credentials into the existing Render API service Environment** (https://dashboard.render.com/web/srv-dcedahk9v7es73amhjg0), save/deploy and then request continuation. Do not ask for secrets in chat. Once configured, verify API `/ready`, SMTP flow, frontend API calls and synthetic role journeys; production healthcare approval still separate and NO-GO.
 - For exact links and steps see `docs/RENDER-NEON-DEPLOYMENT.md`. Local project folder: `D:\\projects\\dentist` (not for tracked credentials).
+
+## Gmail sender selection for Render Free — 12 December 2026
+
+- Owner chose **Gmail**, not Brevo. Render Free blocks outbound SMTP ports 25/465/587; use Gmail API over **HTTPS** with `MAIL_TRANSPORT=gmail-api`, retaining legacy SMTP code for existing local/test setups.
+- Source: `apps/api/src/gmail-api.ts` exchanges a private OAuth refresh token for access tokens and sends RFC-compliant MIME through `gmail.googleapis.com` HTTPS. Both account mail (`mail.ts`) and opted-in booking notification worker (`booking-notifications.ts`) use this mode. Scope is only `gmail.send`, not full mailbox access. Production preflight validates configured Gmail credentials. Synthetic mocked network tests in `tests/gmail-api-mail.test.mjs`; no real mail sent by CI.
+- Render Blueprint `render.yaml` selects Gmail API and declares four private keys: `GMAIL_FROM`, `GMAIL_OAUTH_CLIENT_ID`, `GMAIL_OAUTH_CLIENT_SECRET`, `GMAIL_OAUTH_REFRESH_TOKEN`. **Do not commit or reveal values.** Existing `BETTER_AUTH_SECRET` unchanged. `DATABASE_URL` remains required for existing pooled Neon `neondb`.
+- Human-only task: owner creates/authorizes Gmail OAuth client and refresh token in Google Cloud/Google OAuth Playground, securely saves those keys and pooled Neon `DATABASE_URL` in Render API environment. Use a Personal audience if available for dedicated personal sender (not External Testing tokens with 7-day expiry). Follow `docs/RENDER-NEON-DEPLOYMENT.md`.
+- No change to Neon schema/data or Render frontend code. API not confirmed live until secrets saved, successful deploy, live `/ready`, synthetic email send, browser flows. No EAS Update or Android APK build for server-only email transport. Healthcare pilot remains explicitly **NO-GO**.
