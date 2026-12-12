@@ -41,6 +41,7 @@ try {
    await fail(credentials,[tag+"duplicate",c,other,staff,u,tag+"duplicate"]);
    await fail("update clinic_staff_credentials set state='consumed' where id=$1",[tag+"credential"]);
    await tx`update clinic_staff_credentials set state='consumed',consumed_at=now() where id=${tag+'credential'}`;
+   await fail("update clinic_staff_credentials set state='pending',consumed_at=null where id=$1",[tag+"credential"]);
    throw rollback;
  });
 } catch(e){if(e!==rollback) throw e;}

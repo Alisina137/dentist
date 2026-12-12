@@ -159,3 +159,26 @@ BEGIN
 END $$;
 CREATE CONSTRAINT TRIGGER phase36_activation_complete AFTER INSERT ON clinic_owner_activations
  DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION phase36_activation_complete();
+
+CREATE FUNCTION phase36_staff_credential_guard() RETURNS trigger LANGUAGE plpgsql AS $$
+BEGIN
+ IF TG_OP='INSERT' THEN
+   IF NEW.state<>'pending' THEN RAISE EXCEPTION 'New credential must be pending'; END IF;
+   IF NOT EXISTS(SELECT 1 FROM clinic_memberships WHERE id=NEW.membership_id AND clinic_id=NEW.clinic_id
+      AND user_id=NEW.user_id AND role IN ('dentist','receptionist','assistant') AND status='suspended')
+   THEN RAISE EXCEPTION 'Pending credential requires suspended scoped staff membership'; END IF;
+   IF NOT EXISTS(SELECT 1 FROM clinic_memberships WHERE clinic_id=NEW.clinic_id AND user_id=NEW.issued_by_user_id
+      AND role='owner' AND status='active')
+   THEN RAISE EXCEPTION 'Active scoped owner required'; END IF;
+   RETURN NEW;
+ END IF;
+ IF OLD.state<>'pending' OR NEW.state NOT IN ('consumed','revoked','expired')
+    OR NEW.id<>OLD.id OR NEW.clinic_id<>OLD.clinic_id OR NEW.user_id<>OLD.user_id OR NEW.membership_id<>OLD.membership_id
+    OR NEW.issued_by_user_id<>OLD.issued_by_user_id OR NEW.temporary_username<>OLD.temporary_username
+    OR NEW.temporary_password_hash<>OLD.temporary_password_hash OR NEW.created_at<>OLD.created_at OR NEW.expires_at<>OLD.expires_at
+ THEN RAISE EXCEPTION 'Credential identity is immutable and terminal state cannot be reused'; END IF;
+ IF NEW.state='consumed' AND now()>=OLD.expires_at THEN RAISE EXCEPTION 'Credential expired'; END IF;
+ IF NEW.state='expired' AND now()<OLD.expires_at THEN RAISE EXCEPTION 'Credential not expired'; END IF;
+ RETURN NEW;
+END $$;
+CREATE TRIGGER phase36_staff_credential_guard BEFORE INSERT OR UPDATE ON clinic_staff_credentials FOR EACH ROW EXECUTE FUNCTION phase36_staff_credential_guard();
