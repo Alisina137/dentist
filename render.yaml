@@ -31,18 +31,17 @@ services:
         sync: false
       - key: BETTER_AUTH_SECRET
         generateValue: true
-      - key: SMTP_HOST
+      # HTTPS Gmail API avoids outbound SMTP ports blocked on Render Free.
+      - key: MAIL_TRANSPORT
+        value: gmail-api
+      - key: GMAIL_FROM
         sync: false
-      - key: SMTP_USER
+      - key: GMAIL_OAUTH_CLIENT_ID
         sync: false
-      - key: SMTP_PASSWORD
+      - key: GMAIL_OAUTH_CLIENT_SECRET
         sync: false
-      - key: SMTP_FROM
+      - key: GMAIL_OAUTH_REFRESH_TOKEN
         sync: false
-      - key: SMTP_PORT
-        value: '587'
-      - key: SMTP_SECURE
-        value: 'false'
       - key: DEV_SKIP_EMAIL_VERIFICATION
         value: 'false'
       - key: ALLOW_ADMIN_BOOTSTRAP
