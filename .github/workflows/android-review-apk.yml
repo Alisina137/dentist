@@ -1,0 +1,131 @@
+name: DandanLink Android review APK
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - .github/workflows/android-review-apk.yml
+permissions:
+  contents: write
+  actions: read
+concurrency:
+  group: dandanlink-android-review-apk
+  cancel-in-progress: false
+jobs:
+  apk:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    env:
+      CI: "true"
+      EXPO_NO_TELEMETRY: "1"
+      EXPO_PUBLIC_API_URL: https://dandanlink-api-alisina.onrender.com
+      EXPO_PUBLIC_PATIENT_WEB_URL: https://dandanlink-patient-alisina.onrender.com
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+      - name: Require reviewed source for first APK
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          if [ "$GITHUB_EVENT_NAME" = push ]; then
+            test "$(git diff --name-only HEAD^ HEAD)" = .github/workflows/android-review-apk.yml
+            candidate=$(git rev-parse HEAD^)
+          else
+            candidate="$GITHUB_SHA"
+          fi
+          gh api "repos/$GITHUB_REPOSITORY/actions/workflows/ci.yml/runs?head_sha=$candidate&status=success" --jq '.workflow_runs | any(.conclusion == "success")' | grep -qx true
+          echo "Verified source: $candidate"
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10.27.0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - name: Install dependencies and check mobile
+        run: |
+          pnpm install --frozen-lockfile
+          pnpm --filter @dandanlink/mobile typecheck
+          pnpm --filter @dandanlink/mobile exec expo install --check
+      - name: Generate isolated review-only Android native project
+        run: |
+          node --input-type=module <<'NODE'
+          import {readFileSync,writeFileSync} from 'node:fs';
+          import assert from 'node:assert/strict';
+          const path='apps/mobile/app.json';
+          const app=JSON.parse(readFileSync(path,'utf8'));
+          assert.equal(app.expo.android.package,'com.dandanlink.patient');
+          app.expo.android.package='com.dandanlink.patient.review';
+          app.expo.name='DandanLink Review';
+          app.expo.scheme='dandanlink-review';
+          app.expo.android.versionCode=Number(process.env.GITHUB_RUN_NUMBER);
+          writeFileSync(path,JSON.stringify(app,null,2)+'\n');
+          NODE
+          pnpm --filter @dandanlink/mobile exec expo prebuild --platform android --no-install --clean
+      - name: Install Android tools and limit Gradle memory
+        run: |
+          set -euo pipefail
+          sdk="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+          "$sdk" "platforms;android-36" "build-tools;36.0.0" "ndk;27.1.12297006" "cmake;3.22.1"
+          mkdir -p "$HOME/.gradle"
+          cat > "$HOME/.gradle/gradle.properties" <<'EOF'
+          org.gradle.jvmargs=-Xmx4g -XX:MaxMetaspaceSize=1536m -Dfile.encoding=UTF-8
+          org.gradle.workers.max=2
+          org.gradle.parallel=false
+          org.gradle.daemon=false
+          org.gradle.caching=true
+          EOF
+      - name: Build standalone APK with bundled JavaScript
+        working-directory: apps/mobile/android
+        run: |
+          set -euo pipefail
+          chmod +x gradlew
+          ./gradlew :app:assembleRelease --no-daemon --stacktrace
+      - name: Sign review APK using fresh isolated key and verify
+        shell: bash
+        run: |
+          set -euo pipefail
+          tools="$ANDROID_HOME/build-tools/36.0.0"
+          source=apps/mobile/android/app/build/outputs/apk/release/app-release.apk
+          test -s "$source"
+          out="$RUNNER_TEMP/dandan-review"
+          mkdir -p "$out"
+          keydir=$(mktemp -d)
+          trap 'rm -rf "$keydir"' EXIT
+          export REVIEW_PASSWORD="$(openssl rand -hex 32)"
+          keytool -genkeypair -keystore "$keydir/review.p12" -storetype PKCS12 -storepass:env REVIEW_PASSWORD -keypass:env REVIEW_PASSWORD -alias review -keyalg RSA -keysize 3072 -validity 3650 -dname "CN=DandanLink isolated review"
+          "$tools/zipalign" -f -P 16 4 "$source" "$keydir/aligned.apk"
+          "$tools/apksigner" sign --ks "$keydir/review.p12" --ks-key-alias review --ks-pass env:REVIEW_PASSWORD --key-pass env:REVIEW_PASSWORD --out "$out/DandanLink-Review.apk" "$keydir/aligned.apk"
+          "$tools/apksigner" verify --verbose --print-certs "$out/DandanLink-Review.apk" > "$out/signature.txt"
+          "$tools/zipalign" -c -P 16 4 "$out/DandanLink-Review.apk"
+          "$tools/aapt" dump badging "$out/DandanLink-Review.apk" > "$out/badging.txt"
+          grep -F "name='com.dandanlink.patient.review'" "$out/badging.txt"
+          grep -F 'arm64-v8a' "$out/badging.txt"
+          if grep -q '^application-debuggable' "$out/badging.txt"; then exit 1; fi
+          unzip -l "$out/DandanLink-Review.apk" | grep -F 'assets/index.android.bundle'
+          (cd "$out" && sha256sum DandanLink-Review.apk > DandanLink-Review.apk.sha256)
+          printf 'source=%s\npackage=com.dandanlink.patient.review\nreview_only=true\n' "$GITHUB_SHA" > "$out/build-info.txt"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: DandanLink-Review-APK
+          path: ${{ runner.temp }}/dandan-review/
+          compression-level: 0
+          if-no-files-found: error
+          retention-days: 7
+      - name: Publish verified review APK for direct mobile download
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          out="$RUNNER_TEMP/dandan-review"
+          tag="android-review-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
+          gh release create "$tag" "$out/DandanLink-Review.apk" "$out/DandanLink-Review.apk.sha256" "$out/build-info.txt" --target "$GITHUB_SHA" --title "DandanLink Android review APK" --prerelease --latest=false --notes "Standalone review-only build of DandanLink. Separate Android package; fresh signing key, not upgrade-compatible with another review build. No EAS OTA or clinical production authorization. Use synthetic test data only."
+          gh release view "$tag" --json url,assets
