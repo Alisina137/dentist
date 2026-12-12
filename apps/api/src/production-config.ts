@@ -44,16 +44,26 @@ export function productionConfigurationIssues(env:NodeJS.ProcessEnv):string[]{
     !["require","verify-full","verify-ca"].includes(u.searchParams.get("sslmode")||""))
    issues.push("DATABASE_URL must use authenticated PostgreSQL with sslmode=require or stronger");
  }catch{issues.push("DATABASE_URL must be a valid PostgreSQL TLS connection URL")}
- for(const key of requiredMail)if(!env[key]?.trim())issues.push(key+" is required for verified account email in production");
- const smtpPort=env.SMTP_PORT;
- if(smtpPort!==undefined&&(!/^\d{1,5}$/.test(smtpPort)||
-    Number(smtpPort)<1||Number(smtpPort)>65535))
-  issues.push("SMTP_PORT must be a valid TCP port");
- // 465 expects implicit TLS. On 587 STARTTLS is required at send time.
- if(env.SMTP_PORT==="465"&&env.SMTP_SECURE!=="true")
-  issues.push("SMTP_SECURE must be true when SMTP_PORT is 465");
- if(env.SMTP_SECURE!==undefined&&!["true","false"].includes(env.SMTP_SECURE))
-  issues.push("SMTP_SECURE must be true or false");
+ const mailTransport=env.MAIL_TRANSPORT||"smtp";
+ if(mailTransport==="gmail-api"){
+  for(const key of ["GMAIL_OAUTH_CLIENT_ID","GMAIL_OAUTH_CLIENT_SECRET",
+    "GMAIL_OAUTH_REFRESH_TOKEN","GMAIL_FROM"]){
+   if(!env[key]?.trim())issues.push(key+" is required for Gmail API email in production");
+  }
+  if(env.GMAIL_FROM&&!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(env.GMAIL_FROM))
+   issues.push("GMAIL_FROM must be a verified Gmail sender address");
+ }else if(mailTransport==="smtp"){
+  for(const key of requiredMail)if(!env[key]?.trim())issues.push(key+" is required for verified account email in production");
+  const smtpPort=env.SMTP_PORT;
+  if(smtpPort!==undefined&&(!/^\d{1,5}$/.test(smtpPort)||
+     Number(smtpPort)<1||Number(smtpPort)>65535))
+   issues.push("SMTP_PORT must be a valid TCP port");
+  // 465 expects implicit TLS. On 587 STARTTLS is required at send time.
+  if(env.SMTP_PORT==="465"&&env.SMTP_SECURE!=="true")
+   issues.push("SMTP_SECURE must be true when SMTP_PORT is 465");
+  if(env.SMTP_SECURE!==undefined&&!["true","false"].includes(env.SMTP_SECURE))
+   issues.push("SMTP_SECURE must be true or false");
+ }else issues.push("MAIL_TRANSPORT must be smtp or gmail-api");
  if(env.DEV_SKIP_EMAIL_VERIFICATION==="true")
   issues.push("DEV_SKIP_EMAIL_VERIFICATION must be disabled in production");
  if(env.PH19_PILOT_RELEASE_ENABLED==="true"){
