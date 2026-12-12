@@ -31,14 +31,16 @@ services:
         sync: false
       - key: BETTER_AUTH_SECRET
         generateValue: true
-      # Mailjet Send API v3.1 over HTTPS on Render Free; sender address can be validated individually.
+      # Gmail API uses HTTPS 443, avoiding blocked Render Free SMTP ports.
       - key: MAIL_TRANSPORT
-        value: mailjet-api
-      - key: MAILJET_API_KEY
+        value: gmail-api
+      - key: GMAIL_FROM
         sync: false
-      - key: MAILJET_SECRET_KEY
+      - key: GMAIL_OAUTH_CLIENT_ID
         sync: false
-      - key: MAILJET_SENDER_EMAIL
+      - key: GMAIL_OAUTH_CLIENT_SECRET
+        sync: false
+      - key: GMAIL_OAUTH_REFRESH_TOKEN
         sync: false
       - key: DEV_SKIP_EMAIL_VERIFICATION
         value: 'false'

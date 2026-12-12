@@ -1,14 +1,14 @@
 import {sqlClient} from "@dandanlink/db";
 import nodemailer from "nodemailer";
-import {mailjetConfigured,sendViaMailjetApi} from "./mailjet-api.js";
+import {gmailApiConfigured,sendViaGmailApi} from "./gmail-api.js";
 import {operationalAlerts} from "./phase30-observability.js";
 
-/** SMTP outbox worker. Never sends names, clinical notes, prices or
+/** Transactional email outbox worker (Gmail API or legacy SMTP). Never sends names, clinical notes, prices or
  * appointment times in email; those are available after secure login.
  * Missing email provider configuration or consent does not undo the booking transaction.
  */
 function mailAvailable(){
- if(process.env.MAIL_TRANSPORT==="mailjet-api")return mailjetConfigured();
+ if(process.env.MAIL_TRANSPORT==="gmail-api")return gmailApiConfigured();
  return Boolean(process.env.SMTP_HOST&&process.env.SMTP_USER&&
   process.env.SMTP_PASSWORD&&process.env.SMTP_FROM);
 }
@@ -47,8 +47,8 @@ async function processOne(){
   const subject="DandanLink appointment update";
   const text="Your appointment status has changed. Sign in to your DandanLink account to review it: "+
    portal+"/appointments\n\nNo medical information is included in this message.";
-  if(process.env.MAIL_TRANSPORT==="mailjet-api"){
-   await sendViaMailjetApi({to:item.email,subject,text,customId:"booking-notification/"+item.id});
+  if(process.env.MAIL_TRANSPORT==="gmail-api"){
+   await sendViaGmailApi({to:item.email,subject,text});
   }else{
    const transport=nodemailer.createTransport({
     host:process.env.SMTP_HOST,
@@ -110,7 +110,7 @@ export function startBookingNotificationWorker(){
  const timer=setInterval(startTick,30000);
  timer.unref();
  startTick();
- // Stop new claims before waiting for the active SMTP/DB operation to settle.
+ // Stop new claims before waiting for active email/DB operations to settle.
  // A shutdown may time out at the API level; do not pretend delivery succeeded.
  return async()=>{
   stopping=true;
