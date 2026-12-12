@@ -1,12 +1,14 @@
 import {sqlClient} from "@dandanlink/db";
 import nodemailer from "nodemailer";
+import {gmailApiConfigured,sendViaGmailApi} from "./gmail-api.js";
 import {operationalAlerts} from "./phase30-observability.js";
 
 /** SMTP outbox worker. Never sends names, clinical notes, prices or
  * appointment times in email; those are available after secure login.
- * Missing SMTP or consent does not undo the database booking transaction.
+ * Missing email provider configuration or consent does not undo the booking transaction.
  */
 function mailAvailable(){
+ if(process.env.MAIL_TRANSPORT==="gmail-api")return gmailApiConfigured();
  return Boolean(process.env.SMTP_HOST&&process.env.SMTP_USER&&
   process.env.SMTP_PASSWORD&&process.env.SMTP_FROM);
 }
@@ -30,7 +32,7 @@ async function processOne(){
     last_error_code='CONSENT_OFF' WHERE id=${item.id}`;
    return [];
   }
-  // Leave queue pending until an SMTP provider is actually configured.
+  // Leave queue pending until an email provider is actually configured.
   if(!mailAvailable())operationalAlerts.recordSignal("notification_transport_unconfigured");
   if(!mailAvailable())return [];
   await tx`UPDATE patient_booking_notifications SET status='processing',
@@ -41,21 +43,23 @@ async function processOne(){
  if(!jobs.length)return false;
  const item=jobs[0];
  try{
-  const transport=nodemailer.createTransport({
-   host:process.env.SMTP_HOST,
-   port:Number(process.env.SMTP_PORT||"587"),
-   secure:process.env.SMTP_SECURE==="true",
-   requireTLS:process.env.NODE_ENV==="production"&&process.env.SMTP_SECURE!=="true",
-   auth:{user:process.env.SMTP_USER,pass:process.env.SMTP_PASSWORD},
-   connectionTimeout:8000,greetingTimeout:8000,socketTimeout:10000
-  });
   const portal=process.env.PATIENT_WEB_URL||"http://localhost:3002";
-  await transport.sendMail({
-   from:process.env.SMTP_FROM,to:item.email,
-   subject:"DandanLink appointment update",
-   text:"Your appointment status has changed. Sign in to your DandanLink account to review it: "+
-    portal+"/appointments\n\nNo medical information is included in this message."
-  });
+  const subject="DandanLink appointment update";
+  const text="Your appointment status has changed. Sign in to your DandanLink account to review it: "+
+   portal+"/appointments\n\nNo medical information is included in this message.";
+  if(process.env.MAIL_TRANSPORT==="gmail-api"){
+   await sendViaGmailApi({to:item.email,subject,text});
+  }else{
+   const transport=nodemailer.createTransport({
+    host:process.env.SMTP_HOST,
+    port:Number(process.env.SMTP_PORT||"587"),
+    secure:process.env.SMTP_SECURE==="true",
+    requireTLS:process.env.NODE_ENV==="production"&&process.env.SMTP_SECURE!=="true",
+    auth:{user:process.env.SMTP_USER,pass:process.env.SMTP_PASSWORD},
+    connectionTimeout:8000,greetingTimeout:8000,socketTimeout:10000
+   });
+   await transport.sendMail({from:process.env.SMTP_FROM,to:item.email,subject,text});
+  }
   await sqlClient`UPDATE patient_booking_notifications SET status='sent',
     sent_at=now(),last_error_code=NULL WHERE id=${item.id}`;
  }catch(e){
@@ -67,7 +71,7 @@ async function processOne(){
     available_at=now()+${delay}*interval '1 second',
     last_error_code='SMTP_DELIVERY_FAILED' WHERE id=${item.id}`;
   if(final)operationalAlerts.recordSignal("notification_delivery_exhausted");
-  console.error("[booking-notifications] SMTP delivery failed; job retained for retry");
+  console.error("[booking-notifications] email delivery failed; job retained for retry");
  }
  return true;
 }
