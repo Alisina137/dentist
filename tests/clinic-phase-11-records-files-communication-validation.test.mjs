@@ -182,7 +182,7 @@ test("Clinic Phase 11: patient communication never claims or triggers clinical-d
  ])assert.ok(clinical.includes(marker),marker);
  for(const marker of [
   'Never sends names, clinical notes, prices or',
-  'Missing SMTP or consent does not undo the database booking transaction.',
+  'Missing email provider configuration or consent does not undo the booking transaction.',
   'opted=item.event_name',
   'if(!opted)',
   'if(!mailAvailable())return []',
