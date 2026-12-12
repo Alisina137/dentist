@@ -1,12 +1,12 @@
 import nodemailer from "nodemailer";
-import {sendViaBrevoApi} from "./brevo-api.js";
+import {sendViaResendApi} from "./resend-api.js";
 
 type Delivery = { to: string; subject: string; url: string };
 export async function sendAccountMail({ to, subject, url }: Delivery) {
   const text = "Open this DandanLink account link: " + url +
     "\nIf you did not request it, ignore this email.";
-  if (process.env.MAIL_TRANSPORT === "brevo-api") {
-    await sendViaBrevoApi({to,subject,text});
+  if (process.env.MAIL_TRANSPORT === "resend-api") {
+    await sendViaResendApi({to,subject,text});
     return;
   }
   const host = process.env.SMTP_HOST;

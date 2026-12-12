@@ -1,48 +1,36 @@
-# DandanLink — Render + Neon + Brevo HTTPS rollout (SDW v10, 12 December 2026)
+# DandanLink — Render + Neon + Resend email (SDW v10, December 12, 2026)
 
-## Architecture and release boundaries
+## Project resources
 
-- API (Render Free, Ohio): https://dandanlink-api-alisina.onrender.com — `srv-dcedahk9v7es73amhjg0`.
-- Admin web: https://dandanlink-admin-alisina.onrender.com — `srv-dcedakmgekts73bgangg`.
-- Clinic web: https://dandanlink-clinic-alisina.onrender.com — `srv-dcedalugekts73bgar10`.
-- Patient web: https://dandanlink-patient-alisina.onrender.com — `srv-dcedan7f3r2c73cbi9d0`.
-- Database: **existing** Neon project `dentist` (project ID `little-flower-55373632`), branch `production` (`br-proud-meadow-bey8pedf`), database `neondb`. Last verified migration ledger: 22. No Render Postgres, destructive migration or reset.
-- Render Blueprint `exs-dcedbj6k1f9s739tomig` **adopts the four services**, auto-sync disabled, with `render.yaml` as source.
-- The three frontends were reported **live** at the earlier deploy IDs Admin `dep-dcegqc59el5s73an0250`, Clinic `dep-dcegqc59el5s73an01pg`, Patient `dep-dcegqc59el5s73an026g`. A healthy frontend does not prove its backend/API actions work.
-- Free Render and Neon hosting are for **synthetic development review only**. PH19 clinical pilot remains `NO_GO_PENDING_INDEPENDENT_REVIEW`; every nine required independent approval flags remain false. No real clinical/patient data.
+- GitHub `Alisina137/dentist`, direct integration to `main`; local Windows folder `D:\projects\dentist`.
+- API: https://dandanlink-api-alisina.onrender.com (`srv-dcedahk9v7es73amhjg0`).
+- Admin web: https://dandanlink-admin-alisina.onrender.com (`srv-dcedakmgekts73bgangg`).
+- Clinic web: https://dandanlink-clinic-alisina.onrender.com (`srv-dcedalugekts73bgar10`).
+- Patient web: https://dandanlink-patient-alisina.onrender.com (`srv-dcedan7f3r2c73cbi9d0`).
+- Existing Neon PostgreSQL project `dentist` (`little-flower-55373632`), branch `production` (`br-proud-meadow-bey8pedf`), database `neondb`, 22 applied migrations at last verified read. No Render database, schema mutation or reset.
+- Render Blueprint `exs-dcedbj6k1f9s739tomig` adopts all four existing **Free** web services, `autoSync:false`. `render.yaml` installs pinned `pnpm@10.27.0` via npx to avoid the Render Node 22 Corepack signature failure. Existing frontend deployments reported live; verify actual browser journeys independently.
 
-## Release tooling
+## Email delivery — Resend API over HTTPS
 
-Render Node 22.13.1's bundled Corepack rejected pnpm's release signing key. Use pinned `npx --yes pnpm@10.27.0` in the Render build/start commands, with the full monorepo installation and per-workspace build/typecheck. The API health check is `/ready`, and web Next.js services bind to `0.0.0.0` on Render's `PORT`.
+The owner selected **Resend Free**, superseding the earlier Brevo and Gmail selections. The server uses `MAIL_TRANSPORT=resend-api`, which posts plain-text messages to `https://api.resend.com/emails` over HTTPS port 443. This does not use blocked SMTP ports on Render Free. The authenticated `RESEND_API_KEY` is server-side only. The sender address `RESEND_FROM_EMAIL` must belong to a domain verified for sending in Resend. Account verification/recovery and opted-in booking-status notifications use this service; the booking outbox supplies per-record idempotency keys to reduce duplicate deliveries on retry. No private clinical records or notes are sent by email. Legacy `smtp` transport remains available for existing local setups.
 
-## Email provider: Brevo Free over HTTPS
+Resend Free includes **3,000 emails/month with 100/day limit** (check https://resend.com/pricing for changes). For a production-like system sending to arbitrary addresses, verify a domain you own, with the DNS records shown by Resend. The sandbox `onboarding@resend.dev` may allow limited testing to the account owner only and must not be configured as an operational sender for patient registration. A Resend key is **not** an SMTP key or a Gmail OAuth secret.
 
-The owner selected **Brevo Free** rather than Gmail OAuth. `MAIL_TRANSPORT=brevo-api` uses Brevo **API v3 HTTPS** at `https://api.brevo.com/v3/smtp/email` (port 443). This is an HTTP endpoint despite the path containing `smtp`: it is **not SMTP**. Render Free blocks common outbound SMTP ports; Brevo's HTTPS API avoids this. Brevo's Free plan permits **300 emails/day, not unlimited**. At quota limits, transactional emails may queue/delay; account verification is not guaranteed instantly.
+### Secure setup the owner must perform
 
-Official instructions: https://developers.brevo.com/docs/send-a-transactional-email ; https://developers.brevo.com/docs/api-key-authentication ; https://developers.brevo.com/docs/getting-started-with-senders-and-domains ; https://help.brevo.com/hc/en-us/articles/208580669-FAQs-What-are-the-limits-of-the-Free-plan .
+1. Open https://resend.com/signup or https://resend.com, register/sign in, and open **Domains** in the dashboard. Add a domain the owner controls and verify its DNS sending records (SPF/DKIM and any additional records Resend specifies). A Gmail address alone cannot be used as a sending domain.
+2. Open **API Keys** and create a key for DandanLink, granting only send-email permissions where possible. Store it privately; **never paste it into chat, Git, logs or `NEXT_PUBLIC_*`/`EXPO_PUBLIC_*`**.
+3. In https://dashboard.render.com/web/srv-dcedahk9v7es73amhjg0 → **Environment**, set:
+   - `DATABASE_URL`: existing **pooled** Neon `production/neondb` connection URL with `sslmode=require` or stronger. Get it securely from https://console.neon.tech.
+   - `MAIL_TRANSPORT`: `resend-api` (declared in the Render Blueprint).
+   - `RESEND_API_KEY`: the private Resend email-sending API key.
+   - `RESEND_FROM_EMAIL`: e.g. `noreply@your-verified-domain.tld` (not an invented address). All sender DNS verification must succeed.
+   - Preserve existing generated `BETTER_AUTH_SECRET`, exact HTTPS origins, `NODE_ENV=production`, `DEV_SKIP_EMAIL_VERIFICATION=false`, `ALLOW_ADMIN_BOOTSTRAP=false` and all nine `PH19_*_APPROVED=false`.
+4. Save the variables and let Render trigger exactly one API deployment. Confirm a successful terminal deployment on the intended main revision and `/ready` returns 200 with `status=ready` against the intended Neon database; then confirm `/v1/public/status` reports `pilotReleaseEnabled=false`.
+5. Verify a synthetic account email to a mailbox you own, verify the link, test a synthetic opted-in booking email and forbidden cross-role access. A 200 provider response means accepted, **not necessarily delivered to inbox**; check Resend Logs and actual mailbox. Never test with real patient medical information.
 
-### Owner-only setup (never paste credentials into chat or Git)
+Until `DATABASE_URL`, `RESEND_API_KEY` and a verified `RESEND_FROM_EMAIL` are in Render, API startup or transactional delivery cannot be certified. No migration is required for this transport change; do not re-run applied migrations. This server-only change needs **no EAS Update or Android APK build**.
 
-1. Visit https://app.brevo.com and create or open your **Free** account. Complete any account activation and transactional-email review required by Brevo.
-2. Add and **verify an email sender** (and authenticate your own domain where possible) in Brevo's **Senders, Domains & Dedicated IPs** settings. Using a free Gmail address may lead to sender substitution; a verified domain-based sender is recommended for deliverability.
-3. Under **SMTP & API → API Keys**, generate a **v3 API key**, not an SMTP key. Use a narrowly scoped key limited to sending transactional email if permissions are available. Copy it into your password manager; never commit it or include it in public `NEXT_PUBLIC_*`/`EXPO_PUBLIC_*` variables.
-4. Open the existing Render **API** service at https://dashboard.render.com/web/srv-dcedahk9v7es73amhjg0 → **Environment** and set:
-   - `DATABASE_URL`: the existing Neon `production/neondb` **pooled** PostgreSQL connection string with `sslmode=require` or stronger; get from https://console.neon.tech. Do not create a new Neon project.
-   - `MAIL_TRANSPORT`: `brevo-api` (also declared in the Blueprint).
-   - `BREVO_API_KEY`: the **Brevo API v3 key**.
-   - `BREVO_SENDER_EMAIL`: the sender email address **verified in Brevo**.
-   - Keep the **already generated** `BETTER_AUTH_SECRET`, the exact four public HTTPS origin settings, `DEV_SKIP_EMAIL_VERIFICATION=false`, `NODE_ENV=production` and all PH19 flags false. Do not regenerate the auth secret.
-5. **Save, Deploy** the API once (avoid duplicate manual deploys if saving already triggers it). Wait for a successful deploy ID and `/ready` to return a real `{"status":"ready"}` from Neon, then check `/v1/public/status` with `pilotReleaseEnabled=false`.
-6. Test an **opt-in synthetic** new account and its verification email to an address you control. Confirm the link works and protected routes deny unauthenticated/foreign users. Verify booking notification consent on synthetic data. Do not send genuine clinical notes, prices, or medical records by email. A 201 response from Brevo means it accepted a message; delivery to an inbox still requires verification.
+**Clinical safety:** Existing free Render and Neon services are for **synthetic review only**. The PH19 health-data pilot remains **NO-GO_PENDING_INDEPENDENT_REVIEW** until nine independently validated legal/clinical/security controls and hosting requirements are met.
 
-**No Gmail OAuth credentials, SMTP host/password or Google App Password are required.** SMTP fallback remains for existing local environments that intentionally select `MAIL_TRANSPORT=smtp`. Existing Gmail implementation is removed.
-
-## Completion criteria and pending actions
-
-- Implementation: source, unit tests, production configuration and CI; verify GitHub main SHA and linked full check run.
-- Web services: preserve existing live Render frontends, deploy API after secure credentials, verify all relevant web journeys through the same HTTPS API.
-- Neon: verify precise branch and migration ledger, schema, API read/write persistence on **synthetic** records only; avoid redundant migrations.
-- Email: verify Brevo account activation, API acceptance, email arrival and correct links; no secrets in logs.
-- Mobile: server-only email transport change, so **EAS Update not required** and no Android APK rebuild required.
-- Current known external blocker: private `DATABASE_URL`, `BREVO_API_KEY` and `BREVO_SENDER_EMAIL` must be entered by owner directly in Render, then the API started and checked. Never claim completion without that evidence.
-
+Sources: https://resend.com/features/email-api ; https://resend.com/pricing ; https://resend.com/changelog/new-domains-workflow .

@@ -31,12 +31,12 @@ services:
         sync: false
       - key: BETTER_AUTH_SECRET
         generateValue: true
-      # Brevo transactional HTTP API works over HTTPS on Render Free.
+      # Resend transactional HTTPS API; no SMTP ports or new paid resources.
       - key: MAIL_TRANSPORT
-        value: brevo-api
-      - key: BREVO_API_KEY
+        value: resend-api
+      - key: RESEND_API_KEY
         sync: false
-      - key: BREVO_SENDER_EMAIL
+      - key: RESEND_FROM_EMAIL
         sync: false
       - key: DEV_SKIP_EMAIL_VERIFICATION
         value: 'false'

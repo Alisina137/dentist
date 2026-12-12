@@ -45,11 +45,11 @@ export function productionConfigurationIssues(env:NodeJS.ProcessEnv):string[]{
    issues.push("DATABASE_URL must use authenticated PostgreSQL with sslmode=require or stronger");
  }catch{issues.push("DATABASE_URL must be a valid PostgreSQL TLS connection URL")}
  const mailTransport=env.MAIL_TRANSPORT||"smtp";
- if(mailTransport==="brevo-api"){
-  if(!env.BREVO_API_KEY?.trim())issues.push("BREVO_API_KEY is required for Brevo API delivery");
-  if(!env.BREVO_SENDER_EMAIL?.trim()||
-     !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(env.BREVO_SENDER_EMAIL))
-   issues.push("BREVO_SENDER_EMAIL must be a verified sender email address");
+ if(mailTransport==="resend-api"){
+  if(!env.RESEND_API_KEY?.trim())issues.push("RESEND_API_KEY is required for Resend API delivery");
+  if(!env.RESEND_FROM_EMAIL?.trim()||
+     !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(env.RESEND_FROM_EMAIL))
+   issues.push("RESEND_FROM_EMAIL must be an address on a verified sending domain");
  }else if(mailTransport==="smtp"){
   for(const key of requiredMail)if(!env[key]?.trim())issues.push(key+" is required for verified account email in production");
   const smtpPort=env.SMTP_PORT;
@@ -61,7 +61,7 @@ export function productionConfigurationIssues(env:NodeJS.ProcessEnv):string[]{
    issues.push("SMTP_SECURE must be true when SMTP_PORT is 465");
   if(env.SMTP_SECURE!==undefined&&!["true","false"].includes(env.SMTP_SECURE))
    issues.push("SMTP_SECURE must be true or false");
- }else issues.push("MAIL_TRANSPORT must be smtp or brevo-api");
+ }else issues.push("MAIL_TRANSPORT must be smtp or resend-api");
  if(env.DEV_SKIP_EMAIL_VERIFICATION==="true")
   issues.push("DEV_SKIP_EMAIL_VERIFICATION must be disabled in production");
  if(env.PH19_PILOT_RELEASE_ENABLED==="true"){
