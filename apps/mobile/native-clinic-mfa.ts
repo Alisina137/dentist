@@ -75,7 +75,7 @@ export function isFullMfaResponse(data:unknown):boolean{
 type NativeAuthOutput<T>={data:T;headers:Headers};
 export async function nativeMfaRequest<T>(
  api:string,path:typeof authPaths[number],body:unknown,
- signal?:AbortSignal
+ signal?:AbortSignal,workspace?:"clinic-mobile"|"patient-mobile"
 ):Promise<NativeAuthOutput<T>>{
  if(!authPaths.includes(path))throw new ApiError(400,"MFA_ENDPOINT_DENIED");
  if(!api||!/^https?:\/\//i.test(api))throw new ApiError(0,"API_NOT_CONFIGURED");
@@ -90,7 +90,7 @@ export async function nativeMfaRequest<T>(
   const response=await fetch(api+path,{
    method:"POST",credentials:"include",cache:"no-store",
    signal:controller.signal,
-   headers:{...nativeApiHeaders(api),"Content-Type":"application/json"},
+   headers:{...nativeApiHeaders(api,workspace),"Content-Type":"application/json"},
    body:JSON.stringify(body)
   });
   const data=await nativeJsonResponse<T>(response);

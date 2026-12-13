@@ -2,10 +2,10 @@ import assert from "node:assert/strict";
 import {randomUUID,createHmac} from "node:crypto";
 import {sqlClient} from "../packages/db/src/client.js";
 if(process.env.NODE_ENV!=="test"||!process.env.DATABASE_URL?.includes("/dandan_test"))throw Error("Test database required");
-const base="http://localhost:4001",root="/v1/admin/owner-applications",appRoot="/v1/owner-applications",adminOrigin="http://localhost:3000",patientOrigin="http://localhost:3002",tag=randomUUID(),password="Dandan-Phase40-SyntheticPassword!";
+const base="http://localhost:4001",root="/v1/admin/owner-applications",appRoot="/v1/owner-applications",adminOrigin="http://localhost:3000",patientOrigin="http://localhost:3002",clinicWebOrigin="http://localhost:3001",tag=randomUUID(),password="Dandan-Phase40-SyntheticPassword!";
 type Result={status:number;data:any;headers:Headers;bytes:Buffer;operation:string};
-async function call(path:string,method="GET",body?:unknown,cookie="",origin=adminOrigin,bearer=""):Promise<Result>{
- const headers:Record<string,string>={origin,...(cookie?{cookie}:{}),...(bearer?{authorization:"Bearer "+bearer}:{}),...(body===undefined?{}:{"content-type":"application/json"})};
+async function call(path:string,method="GET",body?:unknown,cookie="",origin=adminOrigin,bearer="",client=""):Promise<Result>{
+ const headers:Record<string,string>={...(origin?{origin}:{}),...(client?{"x-dandanlink-client":client}:{}),...(cookie?{cookie}:{}),...(bearer?{authorization:"Bearer "+bearer}:{}),...(body===undefined?{}:{"content-type":"application/json"})};
  const r=await fetch(base+path,{method,headers,body:body===undefined?undefined:JSON.stringify(body),redirect:"manual"});
  const bytes=Buffer.from(await r.arrayBuffer());let data:any={};if(r.headers.get("content-type")?.includes("json"))data=JSON.parse(bytes.toString("utf8"));
  return {status:r.status,data,headers:r.headers,bytes,operation:method+" "+path.replace(/\/[a-f0-9-]{36}(?=\/|$)/ig,"/:id")};
@@ -45,7 +45,7 @@ async function enroll(admin:Awaited<ReturnType<typeof signup>>){
  return {...admin,cookie:signed,bearer:token};
 }
 const pdf=Buffer.from("%PDF-1.4\n%%EOF");
-const applicantCall=(path:string,method:string,body:unknown,who:Awaited<ReturnType<typeof signup>>)=>call(path,method,body,"",patientOrigin,who.bearer);
+const applicantCall=(path:string,method:string,body:unknown,who:Awaited<ReturnType<typeof signup>>)=>call(path,method,body,who.cookie,clinicWebOrigin);
 async function apply(who:Awaited<ReturnType<typeof signup>>,name:string){
  const draft=ok(await applicantCall(appRoot,"POST",{},who),201).application;
  const path=appRoot+"/"+draft.id;
@@ -137,11 +137,47 @@ try{
  const staffBearer=login.headers.get("set-auth-token");assert.ok(staffBearer);
  const staffCtx=ok(await call("/v1/team/context","GET",undefined,"",clinicOrigin,staffBearer),200).clinics;
  assert.equal(staffCtx.length,1);assert.equal(staffCtx[0].clinicId,clinic);assert.equal(staffCtx[0].canonicalRole,"dentist");assert.equal(staffCtx[0].clinicalAuthorized,false);
- ok(await call("/api/auth/sign-in/email","POST",{email:newUsername+"@staff.dandanlink.invalid",password:newPassword},"",patientOrigin),401);
+ ok(await call("/api/auth/sign-in/email","POST",{email:newUsername+"@staff.dandanlink.invalid",password:newPassword},"",patientOrigin),403);
  ok(await call("/v1/owner-applications","POST",{},"",clinicOrigin,staffBearer),403);
  const [activatedRow]=await sqlClient`SELECT c.state,m.status,u.email FROM clinic_staff_credentials c JOIN clinic_memberships m ON m.id=c.membership_id JOIN auth_users u ON u.id=c.user_id WHERE c.id=${newStaff.id}`;
  assert.equal(activatedRow.state,"consumed");assert.equal(activatedRow.status,"active");assert.equal(activatedRow.email,newUsername+"@staff.dandanlink.invalid");
  ok(await applicantCall(provisioning+"/"+newStaff.membershipId+"/reissue","POST",{},mfaOwner),409);
+ // PH43 exercises the real production-mode surface policy, not the legacy fixture server.
+ const mobile=(path:string,who:typeof owner,client="clinic-mobile")=>call(path,"GET",undefined,"","",who.bearer,client);
+ const web=(path:string,who:typeof owner,origin=clinicWebOrigin)=>call(path,"GET",undefined,who.cookie,origin);
+ const teamPath="/v1/team/context";
+ for(const who of [owner,dentist,assistant]){
+  ok(await web(teamPath,who),200);
+  const m=ok(await mobile(teamPath,who),200);assert.ok(m.clinics.some((x:any)=>x.clinicId===clinic));
+ }
+ ok(await web(teamPath,reception),200);
+ ok(await mobile(teamPath,reception),403);
+ ok(await call(teamPath,"GET",undefined,"",clinicWebOrigin,reception.bearer),403);
+ ok(await call(teamPath,"GET",undefined,reception.cookie,patientOrigin),403);
+ ok(await mobile("/v1/team/clinics/"+clinic+"/staff",reception),403);
+ ok(await web("/v1/admin/home",admin,adminOrigin),200);
+ ok(await mobile("/v1/admin/home",admin),403);
+ ok(await call("/v1/admin/plans","GET",undefined,"",adminOrigin,admin.bearer),403);
+ ok(await call("/v1/admin/home","GET",undefined,admin.cookie,clinicWebOrigin),403);
+ ok(await call("/api/auth/sign-in/email","POST",{email:admin.email,password},"","","","clinic-mobile"),403);
+ ok(await call("/api/auth/sign-in/email","POST",{email:reception.email,password},"","","","clinic-mobile"),403);
+ ok(await mobile(teamPath,owner,"patient-mobile"),403);
+ ok(await call(teamPath,"GET",undefined,owner.cookie,patientOrigin),403);
+ ok(await call("/v1/owner-applications","GET",undefined,"","",owner.bearer,"patient-mobile"),403);
+ ok(await mobile("/v1/patients/me",owner,"clinic-mobile"),403);
+ const rec=ok(await applicantCall(provisioning,"POST",{name:"Web-only staff",role:"receptionist"},mfaOwner),201).credential;
+ const recBody={temporaryUsername:rec.temporaryUsername,temporaryPassword:rec.temporaryPassword,username:"reception-"+tag.slice(0,8),password:newPassword};
+ ok(await call(activationPath,"POST",recBody,"","","","clinic-mobile"),403);
+ ok(await activate(recBody),200);
+ ok(await call("/api/auth/sign-in/email","POST",{email:recBody.username+"@staff.dandanlink.invalid",password:newPassword},"","","","clinic-mobile"),403);
+ const recLogin=await call("/api/auth/sign-in/email","POST",{email:recBody.username+"@staff.dandanlink.invalid",password:newPassword},"",clinicWebOrigin);ok(recLogin,200);
+ const recToken=recLogin.headers.get("set-auth-token");assert.ok(recToken);
+ ok(await call(teamPath,"GET",undefined,cookie(recLogin),clinicWebOrigin),200);
+ ok(await call(teamPath,"GET",undefined,"","",recToken,"clinic-mobile"),403);
+ ok(await call(teamPath,"GET",undefined,"",clinicWebOrigin,recToken),403);
+ ok(await call(teamPath,"GET",undefined,"","",staffBearer,"clinic-mobile"),200);
+ ok(await call("/v1/team/context","GET",undefined,"","",staffBearer,"patient-mobile"),403);
+ console.log("PH43 platform access suite passed: admin/receptionist web only, owner/dentist/assistant web and mobile, cross-workspace denial and first-login restrictions");
  console.log("PH42 first-login exchange passed: reserved alias, wrong credentials, atomic activation, replay denial, permanent login, tenant and clinical authorization");
  console.log("PH41 staff provisioning HTTP suite passed: owner MFA, hashed temporary credentials, suspended membership, rotation, revocation and bypass denial");
  console.log("PH40 strict role HTTP suite passed: six-role canonical grants, legacy denial, unverified clinician denial, owner membership, tenant isolation, support retirement");

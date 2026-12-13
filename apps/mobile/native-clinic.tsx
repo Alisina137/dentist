@@ -245,7 +245,7 @@ async function clinicRequest<T>(path:string,method:JsonMethod="GET",
  try{
   const response=await fetch(API+path,{
    method,cache:"no-store",signal:timeout.signal,
-   headers:{...nativeApiHeaders(API),
+   headers:{...nativeApiHeaders(API,"clinic-mobile"),
     ...(body!==undefined?{"Content-Type":"application/json"}:{}),
     ...(token?{Authorization:"Bearer "+token}:{})
    },
@@ -496,7 +496,7 @@ export function NativeClinicApp({onChangeWorkspace}:{onChangeWorkspace:()=>void}
    const id=generation.current;
    const signed=await nativeMfaRequest<unknown>(
     API,"/api/auth/sign-in/email",{email:staffLoginEmail(email),
-     password,rememberMe:false});
+     password,rememberMe:false},undefined,"clinic-mobile");
    if(id!==generation.current)throw new ApiError(401,"SESSION_CHANGED");
    const pending=parseMfaRedirect(signed.data);
    if(pending){
@@ -536,7 +536,7 @@ export function NativeClinicApp({onChangeWorkspace}:{onChangeWorkspace:()=>void}
   const current=generation.current;
   try{
    const confirmed=await nativeMfaRequest<unknown>(API,mfaEndpoint(mfaMethod),
-    mfaBody(mfaMethod,code));
+    mfaBody(mfaMethod,code),undefined,"clinic-mobile");
    if(current!==generation.current)throw new ApiError(401,"SESSION_CHANGED");
    if(!challengeValid(pendingMfa))throw new ApiError(401,"MFA_EXPIRED");
    if(!isFullMfaResponse(confirmed.data))throw new ApiError(502,"MFA_RESPONSE_UNVERIFIED");

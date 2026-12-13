@@ -1,8 +1,9 @@
 import {ApiError} from "./api-error";
 
 /** Native requests must not interpret ngrok's browser interstitial as an API result. */
-export function nativeApiHeaders(apiBase:string):Record<string,string>{
+export function nativeApiHeaders(apiBase:string,workspace?:"clinic-mobile"|"patient-mobile"):Record<string,string>{
  const headers:Record<string,string>={Accept:"application/json"};
+ if(workspace)headers["X-DandanLink-Client"]=workspace;
  try{
   const {hostname,protocol}=new URL(apiBase);
   if(protocol==="https:"&&(/\.ngrok-free\.dev$/i.test(hostname)||/\.ngrok\.app$/i.test(hostname))){

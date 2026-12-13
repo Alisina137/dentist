@@ -59,7 +59,7 @@ async function requestRaw<T>(path:string,method:HttpMethod="GET",body?:unknown,t
   const response=await fetch(API+path,{
    method,signal:controller.signal,cache:"no-store",
    headers:{
-    ...nativeApiHeaders(API),
+    ...nativeApiHeaders(API,"patient-mobile"),
     ...(body!==undefined?{"Content-Type":"application/json"}:{}),
     ...(token?{"Authorization":"Bearer "+token}:{})
    },
@@ -218,7 +218,7 @@ export function NativeAuthProvider({children}:{children:ReactNode}){
   const revision=sessionGeneration.current;
   const response=await nativeMfaRequest<unknown>(
    API,"/api/auth/sign-in/email",{email:email.trim().toLowerCase(),
-    password,rememberMe:false});
+    password,rememberMe:false},undefined,"patient-mobile");
   if(sessionGeneration.current!==revision)throw new ApiError(401,"SESSION_CHANGED");
   const pending=parseMfaRedirect(response.data);
   if(pending){setMfaPending(pending);return}
@@ -234,7 +234,7 @@ export function NativeAuthProvider({children}:{children:ReactNode}){
   const challenge=mfaPending,revision=sessionGeneration.current;
   if(!challengeValid(challenge))throw new ApiError(401,"MFA_CHALLENGE_EXPIRED");
   const verified=await nativeMfaRequest<unknown>(
-   API,mfaEndpoint(method),mfaBody(method,code));
+   API,mfaEndpoint(method),mfaBody(method,code),undefined,"patient-mobile");
   if(sessionGeneration.current!==revision)throw new ApiError(401,"SESSION_CHANGED");
   if(!challengeValid(challenge))throw new ApiError(401,"MFA_CHALLENGE_EXPIRED");
   if(!isFullMfaResponse(verified.data))throw new ApiError(502,"MFA_RESPONSE_UNVERIFIED");
