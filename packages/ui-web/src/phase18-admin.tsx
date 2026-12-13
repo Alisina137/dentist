@@ -422,9 +422,9 @@ function OperationSettings({busy,setBusy,signal,reload,message}:DeskProps){
  const {lang,t}=useWords();const o=(key:string)=>O[lang]?.[key]||O.en[key]||key;
  const [data,setData]=useState<Settings|null>(null);
  const [cat,setCat]=useState<Category>(initialCategory),[tpl,setTpl]=useState<Template>(initialTemplate);
- const [email,setEmail]=useState(""),[tab,setTab]=useState<"categories"|"template"|"agents">("categories");
+ const [tab,setTab]=useState<"categories"|"template"|"agents">("categories");
  const [editingCategory,setEditingCategory]=useState(""),[editingTemplate,setEditingTemplate]=useState("");
- const [grantVerified,setGrantVerified]=useState(false),[agentSearch,setAgentSearch]=useState("");
+ const [agentSearch,setAgentSearch]=useState("");
  const [revokeId,setRevokeId]=useState(""),[revokeConfirmed,setRevokeConfirmed]=useState(false);
  const [settingsError,setSettingsError]=useState("");
  useEffect(()=>{let live=true;call18<Settings>("/support/admin/settings")
@@ -492,7 +492,7 @@ function OperationSettings({busy,setBusy,signal,reload,message}:DeskProps){
      <div className="adm-f-settings-actions"><button type="button" disabled={busy} className="btn btn-secondary" onClick={()=>{setTpl(initialTemplate);setEditingTemplate("");}}>{o("resetEditor")}</button>
       <button disabled={busy} className="btn btn-primary" type="submit">{editingTemplate?o("saveChanges"):o("create")}</button></div>
     </form></div>:<div className="adm-f-settings"><p className="adm-f-settings-intro"><CareIcon name="shield" size={18}/>{o("agentIntro")}</p><div className="p18-split">
-    <p role="status">{locale==="en"?"Legacy support accounts are retired. Existing records can be revoked, but new grants are disabled.":locale==="ps-AF"?"پخواني د ملاتړ حسابونه بند شوي دي؛ نوي صلاحیتونه نه ورکول کېږي.":"حساب‌های قدیمی پشتیبانی بازنشسته شده‌اند؛ صلاحیت جدید داده نمی‌شود."}</p>
+    <p role="status">{lang==="en"?"Legacy support accounts are retired. Existing records can be revoked, but new grants are disabled.":lang==="ps-AF"?"پخواني د ملاتړ حسابونه بند شوي دي؛ نوي صلاحیتونه نه ورکول کېږي.":"حساب‌های قدیمی پشتیبانی بازنشسته شده‌اند؛ صلاحیت جدید داده نمی‌شود."}</p>
     <div className="p18-table"><label>{o("findAgent")}<input type="search" maxLength={80} value={agentSearch}
      onChange={e=>setAgentSearch(e.target.value)}/></label>
      {visibleAgents.length?visibleAgents.map(a=>

@@ -5,7 +5,7 @@ const read=p=>readFileSync(new URL("../"+p,import.meta.url),"utf8");
 
 test("PH18 clinic reports derive period-specific totals from tenant-owned immutable ledgers",()=>{
  const api=read("apps/api/src/insights-router.ts");
- for(const evidence of ["authStaff","scope(req,clinicId)","owner","manager","cashier",
+ for(const evidence of ["authStaff","scope(req,clinicId)","owner","manager","canPerformCashierDuties",
   "clinic_appointments","clinic_patients","clinic_payment_entries","clinic_invoices",
   "clinic_expenses","e.kind='reversal'","e.kind<>'credit'","status='issued'",
   "Asia/Kabul","from","to","privateOps(res)"])
@@ -23,8 +23,10 @@ test("PH18 support agent auth never grants access to clinical data",()=>{
  const access=read("apps/api/src/staff-access.ts");
  const ops=read("apps/api/src/ops-access.ts");
  const support=read("apps/api/src/support-router.ts");
- for(const key of ["platform_support_agents","PLATFORM_WORKSPACE_ONLY"])
+ for(const key of ["platformGrants","PLATFORM_WORKSPACE_ONLY"])
   assert.ok(access.includes(key),key);
+ assert.ok(read("apps/api/src/role-policy.ts").includes("platform_support_agents"));
+ assert.ok(ops.includes("LEGACY_SUPPORT_ROLE_RETIRED"));
  for(const key of ["opsStaff","opsAdmin","MFA_REQUIRED","support","verified",
   "ADMIN_DENIED","safeSupportText"])
   assert.ok(ops.includes(key)||support.includes(key),key);

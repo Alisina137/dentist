@@ -42,7 +42,7 @@ test("Clinic Phase 05: new command view is bound to existing private tenant-scop
   'function refreshAll(){appointments.refresh();patients.refresh();operations.refresh();bookingRequests.refresh();}',
   'function refreshDashboard(){refreshAll();insights.refresh();}'
  ])assert.ok(dashboard.includes(marker),marker);
- assert.ok(report.includes('if(!["owner","manager","cashier"].includes(person.role))opsFail(403,"REPORT_FORBIDDEN")'));
+ assert.ok(report.includes('if(!["owner","manager"].includes(person.role)&&!canPerformCashierDuties(person.role))opsFail(403,"REPORT_FORBIDDEN")'));
  assert.ok(report.includes('WHERE clinic_id=${clinicId}'));
  for(const forbidden of ["Math.random(","localStorage","sessionStorage","demoReceipts","fakePatient"]){
   assert.ok(!widgets.includes(forbidden),forbidden);

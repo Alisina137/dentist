@@ -106,7 +106,7 @@ test("Clinic Phase 14: report loads only after Apply, binds async response to cl
   '<ClinicOpsBridge clinicId={space.clinicId} role={space.role} active="reports"/>'
  ])assert.ok(report.includes(marker),marker);
  for(const token of [
-  'scope(req,clinicId)','if(!["owner","manager","cashier"].includes(person.role))',
+  'scope(req,clinicId)','if(!["owner","manager"].includes(person.role)&&!canPerformCashierDuties(person.role))',
   'privateOps(res)','eq(schema.clinicMembership.clinicId'
  ]){
   if(token.startsWith("eq("))continue;

@@ -43,7 +43,7 @@ test("Clinic Phase 12: financial tab selection obeys staff roles and carries aut
  assert.ok(!ui.includes("sessionStorage.setItem("));
  for(const marker of [
   'const canRead=(role:string)=>["owner","manager","cashier","receptionist"]',
-  'const canPost=(role:string)=>["owner","manager","cashier"]',
+  'const canPost=(role:string)=>["owner","manager"].includes(role)||canPerformCashierDuties(role)',
   'const canReverse=(role:string)=>["owner","manager"]',
   'if(!allowed)fail(403,"BILLING_ROLE_DENIED")',
   'const ctx=await scope(req,cid(req))'

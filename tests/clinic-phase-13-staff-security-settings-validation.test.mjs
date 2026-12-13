@@ -36,11 +36,11 @@ test("Clinic Phase 13: staff tabs remain role-safe, and navigation no longer rel
  assert.equal(staffTab("invitations"),"invitations");
  assert.equal(staffTab("../bad"),"team");
  assert.equal(staffMayInvite("owner",true),true);
- assert.equal(staffMayInvite("manager",true),true);
+ assert.equal(staffMayInvite("manager",true),false);
  assert.equal(staffMayInvite("owner",false),false);
  assert.equal(staffMayInvite("dentist",true),false);
- assert.deepEqual(staffAssignableRoles("manager"),["dentist","receptionist","assistant","cashier"]);
- assert.ok(staffAssignableRoles("owner").includes("manager"));
+ assert.deepEqual(staffAssignableRoles("manager"),[]);
+ assert.deepEqual(staffAssignableRoles("owner"),["dentist","receptionist","assistant"]);
  assert.deepEqual(staffAssignableRoles("receptionist"),[]);
  for(const marker of [
   'function TeamHub({ctx,space}', 'role="tablist" aria-label={t("staff")}',
@@ -131,7 +131,7 @@ test("Clinic Phase 13: protected role changes, status actions and forced logout 
  assert.equal(staffMayManage("manager","owner",false,"active"),false);
  assert.equal(staffMayManage("owner","dentist",true,"active"),false);
  assert.equal(staffMayManage("owner","dentist",false,"revoked"),false);
- assert.equal(staffMayManage("manager","cashier",false,"suspended"),true);
+ assert.equal(staffMayManage("manager","cashier",false,"suspended"),false);
  for(const marker of [
   'async function confirmReview()',
   'if(!review||!reviewed||busy||!data?.canManage||!ctx.mfaEnabled',

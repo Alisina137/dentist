@@ -36,16 +36,16 @@ test("Phase F security page has explicit operator-only safety cautions, actionab
 test("Phase F support-agent mutations require a deliberate, locally-scoped confirmation and MFA status",()=>{
  const ui=read("packages/ui-web/src/phase18-admin.tsx");
  const api=read("apps/api/src/support-router.ts");
- for(const token of ["grantVerified","revokeConfirmed","revokeId!==id",
-  "if(!grantVerified||busy)return","onClick={()=>{setRevokeId(a.user_id);setRevokeConfirmed(false);}}",
-  "disabled={busy||!revokeConfirmed}","disabled={busy||!grantVerified}",
+ for(const token of ["Legacy support accounts are retired","revokeConfirmed","revokeId!==id","onClick={()=>{setRevokeId(a.user_id);setRevokeConfirmed(false);}}",
+  "disabled={busy||!revokeConfirmed}",
   "mfa_ready","agentSearch","settingsIntro","editSelected","resetEditor",
   "editingCategory","editingTemplate","adm-f-settings"])
   assert.ok(ui.includes(token),"Missing safe settings feature "+token);
  assert.doesNotMatch(ui.slice(ui.indexOf("function OperationSettings(")),/window\.confirm/);
  assert.match(api,/u\.two_factor_enabled=true AND coalesce\(f\.verified,false\)=true/);
  assert.match(api,/opsAdmin\(req\)/);
- assert.match(api,/support\.agent\.grant/);
+ assert.match(api,/LEGACY_SUPPORT_ROLE_RETIRED/);
+ assert.doesNotMatch(ui,/onSubmit=\{grant\}/);
  assert.match(api,/support\.agent\.revoke/);
  assert.match(api,/ELIGIBLE_VERIFIED_USER_NOT_FOUND/);
 });
