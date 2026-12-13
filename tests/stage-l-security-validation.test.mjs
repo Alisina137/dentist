@@ -91,7 +91,7 @@ test("Stage L: production preflight refuses insecure or incomplete configuration
 test("Stage L: sensitive API responses are uncacheable and browser mutations are origin-guarded",()=>{
  for(const marker of [
   'res.setHeader("X-Request-ID", res.locals.requestId)',
-  'req.path.startsWith("/v1/")||req.path.startsWith("/api/auth/")',
+  'privatePath.startsWith("/v1/")||privatePath.startsWith("/api/auth/")',
   'res.setHeader("Cache-Control","private, no-store, max-age=0")',
   'app.use("/v1",(req,res,next)=>',
   'origin!==undefined&&!trusted.includes(origin)',
