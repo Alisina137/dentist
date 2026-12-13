@@ -23,7 +23,7 @@ test("Patient C: shared design tokens across all four native patient modules",()
   assert.ok(content.includes("patientTheme.type."),"a shared typographic scale must reach each experience");
 });
 
-test("Patient C: consistent native outline icons have no external fonts, image assets or dependency additions",()=>{
+test("Patient C: consistent native outline navigation icons remain offline without extra dependencies",()=>{
  for(const marker of [
   'export type PatientIconName=',
   'export function PatientIcon(',
@@ -37,7 +37,8 @@ test("Patient C: consistent native outline icons have no external fonts, image a
   "icons must render offline without visual fonts or remote requests");
  for(const content of [app,patient,journeys,reviews])
   assert.ok(content.includes('from "./patient-icons"'),"primary patient modules use the same outline icon family");
- assert.ok(app.includes('<PatientIcon name="tooth"'));
+ // The brand header now uses the approved bundled artwork; navigation remains vector-based.
+ assert.ok(app.includes('require("./assets/patient-icon.png")'));
  assert.ok(app.includes('<PatientIcon name={icon} size={23}'));
  assert.ok(app.includes('<PatientIcon name={row.icon}'));
  assert.ok(!app.includes('[["home","⌂"],["explore","⌕"]'),

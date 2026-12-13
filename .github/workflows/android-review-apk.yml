@@ -167,3 +167,5 @@ jobs:
 # Phase 44 split mobile review release; verified application source: 9e26aec5f66422d6d63cd2ca74f53a562502e568.
 
 # Phase 45 review APK request; verified application source: 1afa4c53c06ce463f9696fce2110c52e0aef3f53.
+
+# Rebuild branded APKs after aligning the legacy patient header regression with the approved bundled logo.
