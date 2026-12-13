@@ -27,7 +27,8 @@ export function protectHealthWrites(req:Request,res:Response,next:NextFunction){
  }
  // Public browsing and nonclinical account/setup workflows may remain accessible.
  // Clinical and financial writes cannot persist protected patient data before approval.
- if(!/^\/v1\/(?:registry|appointments|clinical|chart|treatments|billing|expenses|booking|patients|patient-favorites|reviews|portability)(?:\/|$)/.test(req.path)){
+ // Express route matching is case-insensitive by default; the guard must match it.
+ if(!/^\/v1\/(?:registry|appointments|clinical|chart|treatments|billing|expenses|booking|patients|patient-favorites|reviews|portability)(?:\/|$)/i.test(req.path)){
   next();return;
  }
  res.setHeader("Cache-Control","private, no-store");

@@ -77,7 +77,8 @@ app.use((req, res, next) => {
   res.once("finish",()=>operationalAlerts.recordHttp(req.path,res.statusCode));
   // Sensitive identities, role grants, bookings and patient/clinical records
   // must not be cached in shared proxies or a prior user's browser session.
-  if(req.path.startsWith("/v1/")||req.path.startsWith("/api/auth/")){
+  const privatePath=req.path.toLowerCase();
+  if(privatePath.startsWith("/v1/")||privatePath.startsWith("/api/auth/")){
     res.setHeader("Cache-Control","private, no-store, max-age=0");
     res.setHeader("Pragma","no-cache");
   }
