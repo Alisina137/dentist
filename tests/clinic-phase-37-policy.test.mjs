@@ -4,8 +4,8 @@ import {readFileSync} from "node:fs";
 const read=p=>readFileSync(new URL("../"+p,import.meta.url),"utf8");
 test("Phase37 patient and clinic workspace expose new applicant form",()=>{
  const app=read("apps/mobile/App.tsx"),clinic=read("apps/mobile/native-clinic.tsx");
- assert.match(app,/type AccountSection=.*"ownership"/);
- assert.ok(app.includes('accountSection==="ownership"'));
+ assert.doesNotMatch(app,/type AccountSection=.*"ownership"/);
+ assert.ok(!app.includes('accountSection==="ownership"'));
  assert.ok(clinic.includes('<NativeOwnerApplication locale={locale} request={phase20Request}'));
  assert.ok(read("apps/patient-web/app/account/clinic-ownership/page.tsx").includes("OwnerApplicationPortal"));
 });

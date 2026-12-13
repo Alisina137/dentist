@@ -53,7 +53,7 @@ test("C32-03 patient foreground recovery clears account before server auth valid
  assert.match(source,/switchWorkspace=useCallback/);
  assert.match(source,/await SecureStore\.deleteItemAsync\(TOKEN_KEY\)/);
  assert.match(source,/void requestRaw\("\/api\/auth\/sign-out"/);
- assert.match(app,/native\.switchWorkspace\(\)\.then\(onChangeWorkspace\)/);
+ assert.doesNotMatch(app,/WorkspaceRouter|NativeClinicApp|onChangeWorkspace/);
  assert.match(app,/if\(viewIdentity!==identityKey\)/);
  assert.doesNotMatch(app,/native\.signOut\(\)\.catch\(\(\)=>\{\}\)\.finally\(onChangeWorkspace\)/);
 });

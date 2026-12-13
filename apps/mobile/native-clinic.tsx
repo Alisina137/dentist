@@ -302,7 +302,7 @@ function Metric({name,value}:{name:string;value:number|string}){
   <Text style={st.metricLabel}>{name}</Text></View>;
 }
 
-export function NativeClinicApp({onChangeWorkspace}:{onChangeWorkspace:()=>void}){
+export function NativeClinicApp(){
  const [locale,setLocale]=useState<Locale>("fa-AF");
  const t=i18n[locale],rtl=locale!=="en";
  const {fontScale}=useWindowDimensions();
@@ -599,17 +599,6 @@ export function NativeClinicApp({onChangeWorkspace}:{onChangeWorkspace:()=>void}
   setTab("overview");setAuthScreen("signin");
   if(previous)void clinicRequest("/api/auth/sign-out","POST",{},previous).catch(()=>{});
  }
- async function changeWorkspace():Promise<void>{
-  // Sign out can hide the screen even when Keychain/Keystore deletion failed;
-  // check the actual deletion result instead of navigating after a generic
-  // best-effort server sign-out operation.
-  const previous=tokenRef.current;
-  const deleted=await clearSession();
-  if(!deleted){setError(t.network);return;}
-  setTab("overview");setAuthScreen("signin");
-  if(previous)void clinicRequest("/api/auth/sign-out","POST",{},previous).catch(()=>{});
-  onChangeWorkspace();
- }
  function update(field:keyof ClinicDraft,value:string){
   setDraft(before=>({...before,[field]:value}));
   if(error)setError("");
@@ -811,7 +800,7 @@ export function NativeClinicApp({onChangeWorkspace}:{onChangeWorkspace:()=>void}
      key={active.clinicId+":"+active.membershipId}
      clinic={active} locale={locale} request={phase20Request}
      onLocaleChange={changeLang} onOpenWeb={openWeb}
-     onSignOut={signOut} onChangeWorkspace={changeWorkspace}
+     onSignOut={signOut}
      onReloadClinic={reloadClinic}/>}
    </View>}
   </ScrollView>

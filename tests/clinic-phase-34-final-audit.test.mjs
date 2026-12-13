@@ -179,7 +179,7 @@ test("C34-08 real app sign-out and account switching require OS token deletion",
  assert.match(clinic,/if\(!await clearSession\(\)\)throw new ApiError/);
  assert.match(clinic,/const deleted=await clearSession\(\);\s*if\(!deleted\)/);
  assert.match(clinic,/if\(!deleted\)\{setError\(t.network\);return;\}/);
- assert.match(clinic,/onChangeWorkspace\(\);/);
+ assert.doesNotMatch(clinic,/onChangeWorkspace/);
  assert.match(clinic,/setToken\(null\);setContext\(null\);setSelected\(null\);setRecords\(\[\]\)/);
 });
 

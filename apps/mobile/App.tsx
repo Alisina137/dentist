@@ -1,10 +1,6 @@
-import {NativeOwnerApplication} from "./native-owner-application";
-import {ownerText} from "./owner-application-model";
 import React,{useCallback,useEffect,useRef,useState} from "react";
 import {Alert,BackHandler} from "react-native";
 import {NativeAuthProvider,useNativeAuth,type NativeAccount} from "./native-auth";
-import {WorkspaceRouter} from "./native-workspace-choice";
-import {NativeClinicApp} from "./native-clinic";
 import {nativeApiHeaders,nativeJsonResponse,nativeIsDandanlinkStatus} from "./api-transport";
 import {NativeAppointmentDetails,NativeNextAppointment} from "./native-journeys";
 import {patientError} from "./patient-errors";
@@ -35,7 +31,7 @@ declare const process:{readonly env:{
 type Language="fa-AF"|"ps-AF"|"en";
 type Calendar="solar_hijri"|"gregorian";
 type Tab="home"|"explore"|"appointments"|"saved"|"account";
-type AccountSection="overview"|"profile"|"family"|"notifications"|"reviews"|"settings"|"records"|"security"|"support"|"ownership";
+type AccountSection="overview"|"profile"|"family"|"notifications"|"reviews"|"settings"|"records"|"security"|"support";
 type Route={kind:"clinic";clinicId:string;fromBookingId?:string}|{kind:"dentist";clinicId:string;dentistId:string}|
  {kind:"appointment";bookingId:string}|
  {kind:"booking";clinicId:string;dentistId?:string;booking?:Booking;fromDentistId?:string;returnTab?:Tab};
@@ -1197,7 +1193,6 @@ function AccountHub({ui,account,onSection,onAppointments,onExplore}:{
      <CTA label={t.signIn} onPress={()=>onSection("profile")}/></View>}
    </CardShell>
   </View>
-  {account&&<CTA label={ownerText[ui.locale].title} onPress={()=>onSection("ownership")}/>}
   {registered&&<>
    <View style={s.quickActions}>
     <CTA label={t.appointments} onPress={onAppointments}/>
@@ -1244,7 +1239,7 @@ function AccountWebSection({ui,section,onBack,onProfile,registered}:{
  </CardShell></View>;
 }
 
-function PatientApp({onChangeWorkspace}:{onChangeWorkspace:()=>void}){
+function PatientApp(){
  const native=useNativeAuth();
  const identityKey=native.account?.user.id||null;
  const patientId=native.account?.registered?identityKey:null;
@@ -1260,7 +1255,6 @@ function PatientApp({onChangeWorkspace}:{onChangeWorkspace:()=>void}){
  const [searchSeed,setSearchSeed]=useState(""),[specialtySeed,setSpecialtySeed]=useState("");
  const [savedIds,setSavedIds]=useState<string[]>([]);
  const [refreshVersion,setRefreshVersion]=useState(0),[pullRefreshing,setPullRefreshing]=useState(false);
- const [switchingWorkspace,setSwitchingWorkspace]=useState(false);
  const [connection,setConnection]=useState<"connected"|"offline"|"notConfigured"|"checking">(
   API?"checking":"notConfigured");
  const [checking,setChecking]=useState(false);
@@ -1410,23 +1404,6 @@ function PatientApp({onChangeWorkspace}:{onChangeWorkspace:()=>void}){
       <Text style={s.brandSmall}>{ui.t("intro")}</Text></View>
     </View>
     <View style={[s.row,{flexDirection:ui.flow,gap:8}]}>
-     <Pressable accessibilityRole="button"
-      accessibilityLabel={locale==="en"?"Switch patient or clinic workspace":
-       locale==="ps-AF"?"د ناروغ او کلینیک بدلول":"تغییر محیط مریض و کلینیک"}
-      disabled={switchingWorkspace}
-      accessibilityState={{disabled:switchingWorkspace}}
-      accessibilityHint={locale==="en"?"Removes the local patient session before changing workspace":
-       locale==="ps-AF"?"لومړی ستاسو خوندي ناسته پای ته رسوي":"ابتدا نشست محفوظ مریض را ختم می‌کند"}
-      onPress={()=>{
-       if(switchingWorkspace)return;
-       setSwitchingWorkspace(true);
-       void native.switchWorkspace().then(onChangeWorkspace)
-        .catch(error=>Alert.alert("DandanLink",patientError(error,locale)))
-        .finally(()=>setSwitchingWorkspace(false));
-      }}
-      style={s.headerAccount}>
-      <PatientIcon name="clinic" size={23} color={colors.white}/>
-     </Pressable>
      {native.account?.registered&&<Pressable onPress={()=>accountPage("notifications")}
       accessibilityRole="button" accessibilityLabel={accountWords[locale].notifications}
       style={s.headerAccount}>
@@ -1485,7 +1462,6 @@ function PatientApp({onChangeWorkspace}:{onChangeWorkspace:()=>void}){
      </Pressable>}
      {accountSection==="overview"?<AccountHub ui={ui} account={native.account}
       onSection={setAccountSection} onAppointments={()=>select("appointments")} onExplore={()=>select("explore")}/>:
-      accountSection==="ownership"?(native.account?<NativeOwnerApplication locale={locale} request={native.request} onOpenClinic={async()=>{await native.switchWorkspace();onChangeWorkspace()}}/>:<CTA label={ownerText[locale].login} onPress={()=>setAccountSection("profile")}/>):
        accountSection==="reviews"?<NativeReviews locale={locale}/>:
       accountSection==="family"?<NativeFamilyManager locale={locale}/>:
       accountSection==="records"?<NativeReleasedRecords locale={locale} calendar={calendar}/>:
@@ -1533,10 +1509,7 @@ function PatientApp({onChangeWorkspace}:{onChangeWorkspace:()=>void}){
 }
 export default function App(){
  return <SafeAreaProvider>
-  <WorkspaceRouter
-   patient={reset=><NativeAuthProvider><PatientApp onChangeWorkspace={reset}/></NativeAuthProvider>}
-   clinic={reset=><NativeClinicApp onChangeWorkspace={reset}/>}
-  />
+  <NativeAuthProvider><PatientApp/></NativeAuthProvider>
  </SafeAreaProvider>;
 }
 

@@ -56,9 +56,19 @@ jobs:
         run: pnpm --filter @dandanlink/mobile exec expo install --check
       - run: pnpm build
       - name: Bundle Expo patient app for Android
+        env:
+          DANDANLINK_MOBILE_TARGET: patient
         run: pnpm --filter @dandanlink/mobile exec expo export --platform android --output-dir .expo-export
       - name: Bundle Expo patient app for iOS (JS bundle only)
+        env:
+          DANDANLINK_MOBILE_TARGET: patient
         run: pnpm --filter @dandanlink/mobile exec expo export --platform ios --output-dir .expo-export-ios
+      - name: Bundle Expo clinic app for Android and iOS
+        env:
+          DANDANLINK_MOBILE_TARGET: clinic
+        run: |
+          pnpm --filter @dandanlink/mobile exec expo export --platform android --output-dir .expo-export-clinic
+          pnpm --filter @dandanlink/mobile exec expo export --platform ios --output-dir .expo-export-clinic-ios
       - name: HTTP auth integration against PostgreSQL
         env:
           NODE_ENV: test

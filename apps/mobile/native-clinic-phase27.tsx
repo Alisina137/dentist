@@ -16,7 +16,7 @@ type Panel="account"|"notifications"|"clinic"|"subscription"|"security";
 type Load="loading"|"ready"|"error"|"forbidden";
 type Props={clinic:NativeClinicSpace;locale:Language;request:Phase20Request;
  onLocaleChange:(language:Language)=>void;onSignOut:()=>Promise<void>;
- onChangeWorkspace:()=>Promise<void>;onOpenWeb:(path:string)=>void;
+ onOpenWeb:(path:string)=>void;
  onReloadClinic:()=>Promise<void>};
 const words={
  en:{
@@ -274,7 +274,7 @@ function showState(state:Load,t:Words){
  return state==="loading"?t.loading:state==="forbidden"?t.blocked:t.network;
 }
 export function NativeClinicPhase27({clinic,locale,request,onLocaleChange,
- onSignOut,onChangeWorkspace,onOpenWeb,onReloadClinic}:Props){
+ onSignOut,onOpenWeb,onReloadClinic}:Props){
  const t=words[locale],owner=canEditClinic(clinic.role),manager=canSeeDeliveries(clinic.role);
  const [panel,setPanel]=useState<Panel>("account");
  const [account,setAccount]=useState<Identity|null>(null);
@@ -509,7 +509,6 @@ export function NativeClinicPhase27({clinic,locale,request,onLocaleChange,
      "/clinic/settings/security?clinic="+encodeURIComponent(clinic.clinicId))}/>
     <View style={styles.actions}>
      <Btn text={t.signout} quiet icon="user" onPress={()=>{void onSignOut()}}/>
-     <Btn text={t.switch} quiet icon="home" onPress={()=>{void onChangeWorkspace()}}/>
     </View>
    </Card>
   </View>}
