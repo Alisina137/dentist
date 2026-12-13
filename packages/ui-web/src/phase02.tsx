@@ -1117,7 +1117,7 @@ function AdminReview(){
  </div>;
 }
 function AdminPlans(){
- const l=useText();
+ const l=useText(),{locale}=usePreferences(),at=activationText[locale as OwnerLocale];
  const {data,error,refresh}=useResource("/admin/plans");
  const [form,setForm]=useState<any>({planKey:"starter",billingPeriod:"monthly",
   label:"Starter",priceAfn:"",staffLimit:"1",branchLimit:"1",trialDays:"14",graceDays:"7"});
@@ -1147,10 +1147,10 @@ function AdminPlans(){
           options={["monthly","annual"].map(id=>({id,label:l(id)}))}/>
         <Input title={l("label")} value={form.label} change={v=>change("label",v)} required/>
         {(["priceAfn","staffLimit","branchLimit","trialDays","graceDays"] as const).map(key=>
-          <Input key={key} title={l(key==="priceAfn"?"amount":key)} value={form[key]}
+          <Input key={key} title={key==="priceAfn"?at.reference+" (AFN)":l(key)} value={form[key]}
             type="number" change={v=>change(key,v)} required/>)}
       </div>
-      <InlineAlert>{l("preview")}</InlineAlert>
+      <InlineAlert>{at.noCharge} · {at.catalog}</InlineAlert>
       <button className="btn btn-primary" disabled={busy}>{l("createPlan")}</button>
     </form>
   </section>
@@ -1158,7 +1158,7 @@ function AdminPlans(){
     {!data?<InlineAlert>{l("loading")}</InlineAlert>:!data.plans?.length?<Empty>{l("noPlans")}</Empty>:
       <Rows>{data.plans.map((p:any)=><div className="phase-row phase-list-item" key={p.id}>
         <div><strong>{p.label}</strong> · v{p.version} · {l(p.billingPeriod)}
-          <p className="muted">{currency(p.priceAfn)} · {p.staffLimit} {l("staff")} · {p.trialDays} {l("trial")}</p></div>
+          <p className="muted">{at.reference}: {currency(p.priceAfn)} · {p.staffLimit} {l("staff")} · {p.trialDays} {l("trial")}</p></div>
         <div className="phase-actions"><Status value={p.active?"active":"cancelled"} l={l}/>
           <button className="btn btn-secondary" onClick={()=>toggle(p)}>{l(p.active?"deactivate":"activate")}</button></div>
       </div>)}</Rows>}
