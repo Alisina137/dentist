@@ -1399,7 +1399,7 @@ function PatientApp(){
    </View>:
    <View style={[s.mainHeader,{flexDirection:ui.flow}]}>
     <View style={[s.row,{flexDirection:ui.flow,alignItems:"center",gap:11}]}>
-     <View style={s.brandSquare}><PatientIcon name="tooth" size={29} color={colors.blue}/></View>
+     <View style={s.brandSquare}><Image source={require("./assets/patient-icon.png")} style={{width:44,height:44,borderRadius:15}} resizeMode="cover" accessible={false}/></View>
      <View><Text style={s.brandText}>DandanLink</Text>
       <Text style={s.brandSmall}>{ui.t("intro")}</Text></View>
     </View>

@@ -12,9 +12,10 @@ function variantConfig(config,env=process.env){
  const suffix=review?".review":"",scheme=app.scheme+(review?"-review":"");
  const versionCode=env.DANDANLINK_ANDROID_VERSION_CODE?Number(env.DANDANLINK_ANDROID_VERSION_CODE):undefined;
  if(versionCode!==undefined&&(!Number.isSafeInteger(versionCode)||versionCode<1||versionCode>2100000000))throw Error("Invalid Android version code");
- return {...config,name:app.name+(review?" Review":""),slug:app.slug+(review?"-review":""),scheme,
+ const icon=`./assets/${target}-icon.png`;
+ return {...config,icon,name:app.name+(review?" Review":""),slug:app.slug+(review?"-review":""),scheme,
  ios:{...config.ios,bundleIdentifier:app.identifier+suffix},
- android:{...config.android,package:app.identifier+suffix,...(versionCode?{versionCode}:{})},
+ android:{...config.android,icon,adaptiveIcon:{foregroundImage:`./assets/${target}-adaptive.png`,backgroundColor:target==="clinic"?"#0B3650":"#0B746D"},package:app.identifier+suffix,...(versionCode?{versionCode}:{})},
  extra:{...config.extra,mobileTarget:target,reviewOnly:review}};
 }
 module.exports={mobileTarget,variantConfig};

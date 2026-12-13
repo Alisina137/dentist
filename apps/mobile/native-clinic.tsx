@@ -1,7 +1,7 @@
 import {NativeOwnerApplication} from "./native-owner-application";
 import {NativeStaffFirstLogin,activationCopy,staffLoginEmail} from "./native-staff-first-login";
 import React,{useCallback,useEffect,useRef,useState} from "react";
-import {ActivityIndicator,Alert,AppState,Linking,Pressable,ScrollView,StatusBar,StyleSheet,
+import {ActivityIndicator,Alert,AppState,Image,Linking,Pressable,ScrollView,StatusBar,StyleSheet,
  Text,TextInput,View,useWindowDimensions} from "react-native";
 import {SafeAreaView} from "react-native-safe-area-context";
 import AsyncStorage from "@react-native-async-storage/async-storage";
@@ -638,7 +638,7 @@ export function NativeClinicApp(){
  return <SafeAreaView style={st.root} edges={["top","bottom","left","right"]}>
   <StatusBar backgroundColor="#122e47" barStyle="light-content"/>
   <View style={[st.header,{flexDirection:rtl?"row-reverse":"row"}]}>
-   <View style={st.brandIcon}><PatientIcon name="tooth" size={24} color="#fff"/></View>
+   <View style={st.brandIcon}><Image source={require("./assets/clinic-icon.png")} style={{width:38,height:38,borderRadius:11}} resizeMode="cover" accessible={false}/></View>
    <View style={st.brandCopy}><Text style={st.brandTitle}>DandanLink</Text>
     <Text numberOfLines={1} style={st.brandSubtitle}>{t.workspace}</Text></View>
    {token&&<Pressable accessibilityRole="button" accessibilityLabel={t.signout} onPress={()=>{void signOut()}} style={st.headerButton}><Text style={st.headerButtonText}>{t.signout}</Text></Pressable>}

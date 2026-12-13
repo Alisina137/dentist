@@ -45,13 +45,22 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          if [ "$GITHUB_EVENT_NAME" = push ]; then
-            test "$(git diff --name-only HEAD^ HEAD)" = .github/workflows/android-review-apk.yml
-            candidate=$(git rev-parse HEAD^)
-          else
-            candidate="$GITHUB_SHA"
-          fi
-          gh api "repos/$GITHUB_REPOSITORY/actions/workflows/ci.yml/runs?head_sha=$candidate&status=success" --jq '.workflow_runs | any(.conclusion == "success")' | grep -qx true
+          candidate="$GITHUB_SHA"
+          # The brand assets and workflow may land atomically. Wait for the
+          # exact candidate's independent quality-check workflow, fail closed.
+          verified=false
+          for attempt in $(seq 1 40); do
+            if gh api "repos/$GITHUB_REPOSITORY/actions/workflows/ci.yml/runs?head_sha=$candidate&status=success" --jq '.workflow_runs | any(.conclusion == "success")' | grep -qx true; then
+              verified=true
+              break
+            fi
+            if gh api "repos/$GITHUB_REPOSITORY/actions/workflows/ci.yml/runs?head_sha=$candidate" --jq '.workflow_runs | any(.status == "completed" and .conclusion != "success")' | grep -qx true; then
+              echo "Quality checks failed for candidate $candidate"
+              exit 1
+            fi
+            sleep 15
+          done
+          test "$verified" = true
           echo "Verified source: $candidate"
       - uses: pnpm/action-setup@v4
         with:
@@ -80,6 +89,8 @@ jobs:
           assert.equal(app.android.package,process.env.EXPECTED_PACKAGE);
           assert.equal(app.extra.mobileTarget,process.env.DANDANLINK_MOBILE_TARGET);
           assert.equal(app.extra.reviewOnly,true);
+          assert.equal(app.icon,"./assets/"+process.env.DANDANLINK_MOBILE_TARGET+"-icon.png");
+          assert.equal(app.android.adaptiveIcon.foregroundImage,"./assets/"+process.env.DANDANLINK_MOBILE_TARGET+"-adaptive.png");
           assert.equal(app.scheme,'dandanlink-'+process.env.DANDANLINK_MOBILE_TARGET+'-review');
           NODE
           pnpm --filter @dandanlink/mobile exec expo prebuild --platform android --no-install --clean

@@ -1,0 +1,5 @@
+# Phase 46 follow-up — approved DandanLink brand identity
+
+The approved brand board is adapted into vector-traced clinic and patient artwork: clinic uses navy/blue, white tooth and cross, and gold accent; patient uses emerald/teal, a white tooth and patient silhouette. The native assets are full-bleed 1024px icons (the OS applies its own mask), with separate transparent adaptive foregrounds; the matching logo appears in each mobile header. Source SVGs are retained for maintenance. These are clean production vector adaptations of the approved concept, not the original presentation screenshot.
+
+Native package IDs, permissions, session storage, endpoint configuration and review signing policy are unchanged. No database or Render changes are required. An Android rebuild is required for launcher assets; OTA alone is insufficient. The APK workflow requires successful quality checks on the exact build SHA before Gradle and release publication. Review APKs remain synthetic-use only and do not authorize clinical use.
