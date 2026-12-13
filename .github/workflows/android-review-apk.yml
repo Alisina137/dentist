@@ -131,3 +131,5 @@ jobs:
           gh release view "$tag" --json url,assets
 
 # Explicit Phase 37 review APK request; reviewed application source: 1990770bebf83dff6ae07fa92ad28fe8b5eaac22.
+
+# Phase 39 review APK from verified source: 20a4a62b68759e9a42fdf4da79f74cc5419fd7f1.
