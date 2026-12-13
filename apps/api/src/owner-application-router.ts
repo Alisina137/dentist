@@ -116,7 +116,7 @@ export function ownerApplicationRouter(){
   const rev=revision(b.revision),data=details(b.details);
   const row=await sqlClient.begin(async tx=>{
    await lock(tx,application,actor,rev);
-   const [updated]=await tx`UPDATE clinic_owner_applications SET clinic_details=${tx.json(data)},revision=revision+1,updated_at=now() WHERE id=${application} RETURNING *`;
+   const [updated]=await tx`UPDATE clinic_owner_applications SET clinic_details=${JSON.stringify(data)}::jsonb,revision=revision+1,updated_at=now() WHERE id=${application} RETURNING *`;
    await audit(tx,actor,application,"owner_application.edited");return updated;
   });
   res.json({application:view(row)});
@@ -167,6 +167,7 @@ export function ownerApplicationRouter(){
  }));
  api.use((error:unknown,_req:Request,res:Response,next:NextFunction)=>{
   if(error instanceof Fault){res.status(error.status).json({code:error.code});return}
+  if(process.env.NODE_ENV==="test"){const diagnostic=error as {name?:string;code?:string};console.error("PH37 unexpected error",diagnostic?.name||"unknown",diagnostic?.code||"no-sqlstate");}
   next(error);
  });
  return api;

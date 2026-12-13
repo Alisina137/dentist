@@ -81,7 +81,6 @@ jobs:
           done
           # Phase33: real unauthenticated GET-only safety smoke; no PHI, no writes.
           node scripts/phase33-public-safety-smoke.mjs
-          pnpm exec tsx tests/clinic-phase-37-http-integration.mts
           PH01_API_LOG=/tmp/dandanlink-api.log node tests/auth-integration.mjs
           node tests/phase02-integration.mjs
           node tests/phase03-integration.mjs
@@ -115,4 +114,5 @@ jobs:
           NODE_ENV=test node scripts/verify-test-backup-restore.mjs
           # Phase34 four-workspace source/CI audit; cannot certify human signoffs.
           node scripts/phase34-release-candidate.mjs --ci
+          pnpm exec tsx tests/clinic-phase-37-http-integration.mts || { grep 'PH37 unexpected error' /tmp/dandanlink-api.log | tail -n 10 || true; exit 1; }
           node tests/dev-no-email-integration.mjs

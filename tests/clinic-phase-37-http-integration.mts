@@ -19,9 +19,9 @@ const session=async(label:string,verified:boolean)=>{
 };
 const call=async(path:string,method="GET",payload?:unknown,token?:string,origin="http://localhost:3002")=>{
  const r=await fetch(base+path,{method,headers:{origin,...(token?{authorization:"Bearer "+token}:{}),...(payload===undefined?{}:{"content-type":"application/json"})},body:payload===undefined?undefined:JSON.stringify(payload)});
- return {status:r.status,data:await r.json()};
+ return {status:r.status,data:await r.json(),operation:method+' '+path.replace(/\/[a-f0-9-]{36}(?=\/|$)/ig,'/:id')};
 };
-function expect(r:{status:number;data:any},status:number){assert.equal(r.status,status,JSON.stringify(r.data));return r.data}
+function expect(r:{status:number;data:any;operation:string},status:number){assert.equal(r.status,status,r.operation+': '+JSON.stringify(r.data));return r.data}
 try{
  const aa=await session("applicant",true),bb=await session("other",true),uu=await session("unverified",false),ad=await session("admin",true);
  const a=aa.id,admin=ad.id,ta=aa.token,tb=bb.token,tu=uu.token,tadmin=ad.token;
