@@ -1,7 +1,7 @@
 import React,{useState,useEffect,useRef} from "react";
 import {AppState,View,Text,TextInput,Pressable,StyleSheet} from "react-native";
 import {provisioningText,type StaffRole41,type StaffRow41,type StaffCredential41} from "./staff-provisioning-model";
-import type {Phase20Request} from "./native-clinic-phase20-model";
+import type {Phase20Request} from "./native-clinic-phase20";
 export function NativeStaffProvisioning({clinicId,locale,mfa,request}:{clinicId:string;locale:keyof typeof provisioningText;mfa:boolean;request:Phase20Request}){
  const t=provisioningText[locale],root="/v1/team/clinics/"+encodeURIComponent(clinicId)+"/provisioning";
  const [name,setName]=useState(""),[role,setRole]=useState<StaffRole41>("receptionist"),[rows,setRows]=useState<StaffRow41[]|null>(null),[secret,setSecret]=useState<StaffCredential41|null>(null),[busy,setBusy]=useState(false),[error,setError]=useState(false),[revision,refresh]=useState(0),[confirm,setConfirm]=useState<{id:string;action:"reissue"|"revoke"}|null>(null);

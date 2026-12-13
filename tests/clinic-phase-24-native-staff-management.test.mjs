@@ -45,14 +45,14 @@ const schedule=()=>({
 });
 test("C24 role ceiling and protected members: native mirrors API but server is authoritative",()=>{
  assert.equal(m.staffCanManage("owner"),true);
- assert.equal(m.staffCanManage("manager"),true);
+ assert.equal(m.staffCanManage("manager"),false);
  assert.equal(m.staffCanManage("dentist"),false);
  assert.equal(m.staffNeedsMfa("owner",false),false);
  assert.equal(m.staffNeedsMfa("owner",true),true);
  assert.equal(m.staffCanAssign("manager","manager"),false);
  assert.equal(m.staffCanAssign("manager","owner"),false);
- assert.equal(m.staffCanAssign("manager","dentist"),true);
- assert.equal(m.staffCanAssign("owner","manager"),true);
+ assert.equal(m.staffCanAssign("manager","dentist"),false);
+ assert.equal(m.staffCanAssign("owner","manager"),false);
  assert.equal(m.staffCanAssign("owner","owner"),false);
  assert.equal(m.staffCanAssign("dentist","receptionist"),false);
  assert.equal(m.reasonValid("short"),true);

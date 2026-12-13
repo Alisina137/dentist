@@ -46,22 +46,20 @@ const staffRoles=["owner","manager","dentist","receptionist","assistant","cashie
 const statuses=["active","suspended","revoked"] as const;
 const inviteStatuses=["pending","accepted","expired","revoked"] as const;
 const lower=(v:string)=>v.trim().toLowerCase();
-export function staffCanManage(role:StaffRole){return role==="owner"||role==="manager"}
+export function staffCanManage(role:StaffRole){return role==="owner"}
 export function staffNeedsMfa(role:StaffRole,mfa:boolean){
  return staffCanManage(role)&&mfa;
 }
 export function staffCanAssign(actor:StaffRole,next:StaffRole,current?:StaffRole){
- if(next==="owner"||!staffRoles.includes(next))return false;
- if(actor==="owner")return true;
- return actor==="manager"&&next!=="manager"&&current!=="manager"&&current!=="owner";
+ return actor==="owner"&&["dentist","receptionist","assistant"].includes(next)&&current!=="owner"&&(current!=="cashier"||next==="receptionist");
 }
 export function staffMayManageMember(actor:StaffRole,member:StaffMember){
  return member.status!=="revoked"&&!member.self&&member.role!=="owner"&&
- staffCanAssign(actor,member.role,member.role);
+ actor==="owner";
 }
 export function staffCanClinicianToggle(actor:StaffRole,member:StaffMember){
  return actor==="owner"&&member.status==="active"&&
- (member.role==="owner"||member.role==="manager");
+ member.role==="owner";
 }
 export function reasonValid(input:string){return input.trim().length>=5&&input.trim().length<=300}
 export function inviteEmailValid(value:string){
