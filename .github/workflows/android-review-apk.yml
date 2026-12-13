@@ -129,3 +129,5 @@ jobs:
           tag="android-review-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
           gh release create "$tag" "$out/DandanLink-Review.apk" "$out/DandanLink-Review.apk.sha256" "$out/build-info.txt" --target "$GITHUB_SHA" --title "DandanLink Android review APK" --prerelease --latest=false --notes "Standalone review-only build of DandanLink. Separate Android package; fresh signing key, not upgrade-compatible with another review build. No EAS OTA or clinical production authorization. Use synthetic test data only."
           gh release view "$tag" --json url,assets
+
+# Explicit Phase 37 review APK request; reviewed application source: 1990770bebf83dff6ae07fa92ad28fe8b5eaac22.
