@@ -61,11 +61,11 @@ test("C24 role ceiling and protected members: native mirrors API but server is a
  const ownerRow=m.teamMember(member({id:owner,role:"owner"}),clinic,owner);
  assert.equal(m.staffMayManageMember("owner",ownerRow),false);
  const doctorRow=m.teamMember(member(),clinic,owner);
- assert.equal(m.staffMayManageMember("manager",doctorRow),true);
+ assert.equal(m.staffMayManageMember("manager",doctorRow),false);
  assert.equal(m.staffMayManageMember("manager",{...doctorRow,status:"revoked"}),false);
  assert.equal(m.staffCanClinicianToggle("owner",doctorRow),false);
  const managerRow=m.teamMember(member({id:manager,role:"manager"}),clinic,owner);
- assert.equal(m.staffCanClinicianToggle("owner",managerRow),true);
+ assert.equal(m.staffCanClinicianToggle("owner",managerRow),false);
  assert.equal(m.staffCanClinicianToggle("manager",managerRow),false);
 });
 test("C24 strict clinic roster allowlist omits private raw membership fields",()=>{
