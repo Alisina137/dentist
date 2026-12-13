@@ -1,0 +1,2 @@
+# Phase 42
+Staff exchange expiring temporary credentials for permanent username/password atomically; no session until subsequent login. Reserved synthetic login aliases never represent verified personal email and are blocked from public signup, patient onboarding, owner application and administrator bootstrap. No schema migration. Staff activation is supported on clinic web and review mobile; platform-specific role restrictions are Phase 43.

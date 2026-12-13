@@ -122,6 +122,27 @@ try{
  const [final]=await sqlClient`SELECT status FROM clinic_memberships WHERE id=${issued.membershipId}`;assert.equal(final.status,"revoked");
  ok(await applicantCall(provisioning+"/"+issued.membershipId+"/reissue","POST",{},mfaOwner),409);
  ok(await applicantCall("/v1/team/clinics/"+clinic+"/invitations","POST",{email:unrelated.email,role:"dentist"},mfaOwner),409);
+ const newStaff=ok(await applicantCall(provisioning,"POST",{name:"Activation staff",role:"dentist"},mfaOwner),201).credential;
+ const clinicOrigin="http://localhost:3001",activationPath="/v1/staff-activation",newUsername="dentist-"+tag.slice(0,8),newPassword="Synthetic-Phase42-Test!"+tag;
+ const body={temporaryUsername:newStaff.temporaryUsername,temporaryPassword:newStaff.temporaryPassword,username:newUsername,password:newPassword};
+ const activate=(b:any,origin=clinicOrigin)=>call(activationPath,"POST",b,"",origin);
+ ok(await activate(body,patientOrigin),403);
+ ok(await activate({...body,role:"owner"}),422);
+ ok(await activate({...body,password:newStaff.temporaryPassword}),422);
+ ok(await activate({...body,temporaryPassword:"X".repeat(24)}),401);
+ ok(await call("/api/auth/sign-up/email","POST",{email:newUsername+"@staff.dandanlink.invalid",name:"Reserved test alias",password:newPassword},"",clinicOrigin),403);
+ const activated=await activate(body);ok(activated,200);assert.equal(activated.headers.get("set-auth-token"),null);assert.equal(activated.headers.getSetCookie().length,0);
+ ok(await activate(body),401);
+ const login=await call("/api/auth/sign-in/email","POST",{email:newUsername+"@staff.dandanlink.invalid",password:newPassword},"",clinicOrigin);ok(login,200);
+ const staffBearer=login.headers.get("set-auth-token");assert.ok(staffBearer);
+ const staffCtx=ok(await call("/v1/team/context","GET",undefined,"",clinicOrigin,staffBearer),200).clinics;
+ assert.equal(staffCtx.length,1);assert.equal(staffCtx[0].clinicId,clinic);assert.equal(staffCtx[0].canonicalRole,"dentist");assert.equal(staffCtx[0].clinicalAuthorized,false);
+ ok(await call("/api/auth/sign-in/email","POST",{email:newUsername+"@staff.dandanlink.invalid",password:newPassword},"",patientOrigin),401);
+ ok(await call("/v1/owner-applications","POST",{},"",clinicOrigin,staffBearer),403);
+ const [activatedRow]=await sqlClient`SELECT c.state,m.status,u.email FROM clinic_staff_credentials c JOIN clinic_memberships m ON m.id=c.membership_id JOIN auth_users u ON u.id=c.user_id WHERE c.id=${newStaff.id}`;
+ assert.equal(activatedRow.state,"consumed");assert.equal(activatedRow.status,"active");assert.equal(activatedRow.email,newUsername+"@staff.dandanlink.invalid");
+ ok(await applicantCall(provisioning+"/"+newStaff.membershipId+"/reissue","POST",{},mfaOwner),409);
+ console.log("PH42 first-login exchange passed: reserved alias, wrong credentials, atomic activation, replay denial, permanent login, tenant and clinical authorization");
  console.log("PH41 staff provisioning HTTP suite passed: owner MFA, hashed temporary credentials, suspended membership, rotation, revocation and bypass denial");
  console.log("PH40 strict role HTTP suite passed: six-role canonical grants, legacy denial, unverified clinician denial, owner membership, tenant isolation, support retirement");
 }finally{await sqlClient.end()}
