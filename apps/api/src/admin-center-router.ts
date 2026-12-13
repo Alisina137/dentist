@@ -16,9 +16,10 @@ function categoryValue(value:unknown){
 }
 const asNum=(x:unknown)=>Number(x??0);
 async function getAlerts(adminId:string):Promise<Alert[]>{
- const [clinic,credentials,listings,reviews,finance,support,delivery,latest,reads]=await Promise.all([
+ const [clinic,ownership,credentials,listings,reviews,finance,support,delivery,latest,reads]=await Promise.all([
   sqlClient`SELECT count(*)::int AS total,max(updated_at) AS newest FROM clinics
    WHERE status='pending'`,
+  sqlClient`SELECT count(*)::int AS total,max(updated_at) AS newest FROM clinic_owner_applications WHERE state='submitted'`,
   sqlClient`SELECT count(*)::int AS total,max(updated_at) AS newest
    FROM clinic_dentist_credential_cases WHERE status='pending'`,
   sqlClient`SELECT count(*)::int AS total,max(updated_at) AS newest
@@ -40,7 +41,7 @@ async function getAlerts(adminId:string):Promise<Alert[]>{
      WHERE status='failed') AS failed`,
   sqlClient`SELECT id,action,outcome,created_at FROM audit_events
    WHERE created_at>=now()-interval '14 days'
-    AND (action LIKE 'clinic.%' OR action LIKE 'subscription.%'
+    AND (action LIKE 'owner_application.review.%' OR action LIKE 'clinic.%' OR action LIKE 'subscription.%'
      OR action LIKE 'support.%' OR action LIKE 'credential.%'
      OR action LIKE 'listing.%' OR action LIKE 'review.%')
    ORDER BY created_at DESC,id DESC LIMIT 12`,
@@ -61,6 +62,8 @@ async function getAlerts(adminId:string):Promise<Alert[]>{
  add("clinics",asNum(clinic[0].total),clinic[0].newest,
   "/admin/clinics?status=pending","Clinics awaiting verification",
   "Review submitted clinic credentials.");
+ add("ownership",asNum(ownership[0].total),ownership[0].newest,
+  "/admin/ownership","Clinic ownership applications awaiting review","Independently review the application and license evidence.");
  add("dentists",asNum(credentials[0].total),credentials[0].newest,
   "/admin/dentists?status=pending","Dentist credentials awaiting review",
   "Review professional evidence.");
@@ -83,7 +86,7 @@ async function getAlerts(adminId:string):Promise<Alert[]>{
  for(const e of latest){
   const action=String(e.action);
   const kind=action.split(".")[0];
-  const href=kind==="subscription"?"/admin/subscriptions":kind==="support"?"/admin/support":
+  const href=kind==="owner_application"?"/admin/ownership":kind==="subscription"?"/admin/subscriptions":kind==="support"?"/admin/support":
    kind==="clinic"?"/admin/clinics":kind==="credential"?"/admin/dentists":
    kind==="listing"?"/admin/listings":"/admin/reviews";
   const key="event:"+String(e.id);

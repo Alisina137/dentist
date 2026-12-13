@@ -14,6 +14,7 @@ type Item={key:string;href:string;group:Group;icon:CareIconName};
 const NAV:Item[]=[
  {key:"dashboard",href:"/admin",group:"overview",icon:"layout-dashboard"},
  {key:"clinics",href:"/admin/clinics",group:"verification",icon:"hospital"},
+ {key:"ownership",href:"/admin/ownership",group:"verification",icon:"badge-check"},
  {key:"dentists",href:"/admin/dentists",group:"verification",icon:"badge-check"},
  {key:"listings",href:"/admin/listings",group:"verification",icon:"images"},
  {key:"reviews",href:"/admin/reviews",group:"verification",icon:"message-square-star"},
@@ -26,7 +27,7 @@ const NAV:Item[]=[
  {key:"pilot",href:"/admin/pilot",group:"platform",icon:"rocket"}
 ];
 const TRANSLATIONS:Record<string,Record<string,string>>={
- en:{searchPlatform:"Search platform",notifications:"Notifications",dashboard:"Dashboard",clinics:"Clinics",dentists:"Dentist verification",listings:"Clinic listings",
+ en:{searchPlatform:"Search platform",notifications:"Notifications",dashboard:"Dashboard",clinics:"Clinics",ownership:"Ownership applications",dentists:"Dentist verification",listings:"Clinic listings",
   reviews:"Patient reviews",subscriptions:"Subscriptions",plans:"Plans",support:"Support desk",
   analytics:"Analytics",security:"Security",settings:"Settings",pilot:"Pilot readiness",
   overview:"Overview",verification:"Verification",finance:"Finance",operations:"Operations",
@@ -39,7 +40,7 @@ const TRANSLATIONS:Record<string,Record<string,string>>={
   secureWorkspace:"Secure workspace",mainContent:"Workspace content",
   retry:"Retry connection",offline:"Unable to verify administrator access. Check your connection.",
   restricted:"This page is not permitted for your current platform role."},
- "fa-AF":{searchPlatform:"جستجوی پلتفرم",notifications:"اعلان‌ها",dashboard:"داشبورد",clinics:"کلینیک‌ها",dentists:"تأیید داکتران",listings:"آگهی‌های کلینیک",
+ "fa-AF":{searchPlatform:"جستجوی پلتفرم",notifications:"اعلان‌ها",dashboard:"داشبورد",clinics:"کلینیک‌ها",ownership:"درخواست‌های مالکیت",dentists:"تأیید داکتران",listings:"آگهی‌های کلینیک",
   reviews:"نظرات مریضان",subscriptions:"اشتراک‌ها",plans:"پلن‌ها",support:"پشتیبانی",
   analytics:"تحلیل‌ها",security:"امنیت",settings:"تنظیمات",pilot:"آمادگی آزمایشی",
   overview:"نمای کلی",verification:"تأیید",finance:"مالی",operations:"عملیات",
@@ -52,7 +53,7 @@ const TRANSLATIONS:Record<string,Record<string,string>>={
   secureWorkspace:"محیط امن مدیریت",mainContent:"محتوای مدیریت",
   retry:"تلاش دوباره",offline:"دسترسی مدیریت تأیید نشد؛ اتصال را بررسی کنید.",
   restricted:"نقش فعلی شما اجازه دسترسی به این صفحه را ندارد."},
- "ps-AF":{searchPlatform:"د پلاتفورم لټون",notifications:"خبرتیاوې",dashboard:"ډشبورډ",clinics:"کلینیکونه",dentists:"د ډاکټرانو تایید",listings:"د کلینیک اعلانونه",
+ "ps-AF":{searchPlatform:"د پلاتفورم لټون",notifications:"خبرتیاوې",dashboard:"ډشبورډ",clinics:"کلینیکونه",ownership:"د مالکیت غوښتنې",dentists:"د ډاکټرانو تایید",listings:"د کلینیک اعلانونه",
   reviews:"د ناروغانو نظرونه",subscriptions:"ګډونونه",plans:"پلانونه",support:"ملاتړ",
   analytics:"شننې",security:"امنیت",settings:"تنظیمات",pilot:"ازمایښتي چمتووالی",
   overview:"عمومي کتنه",verification:"تایید",finance:"مالي",operations:"عملیات",
