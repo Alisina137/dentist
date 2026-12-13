@@ -24,7 +24,9 @@ export function assistantTasksRouter(){
   const assigned=req.body.assigned,actor=req.actor!.id,mid=String(req.params.membershipId);
   await sqlClient.begin(async tx=>{
    await tx`SELECT id FROM clinics WHERE id=${cid(req)} FOR UPDATE`;
-   const {a}=await authority(req,tx,true);
+   const {a,ctx}=await authority(req,tx,true);
+   const [live]=await tx`SELECT m.id,m.role,m.status FROM clinic_memberships m JOIN clinics c ON c.id=m.clinic_id WHERE m.id=${ctx.membership.id} AND m.clinic_id=${cid(req)} AND m.user_id=${actor} AND m.status='active' AND c.status='approved' FOR SHARE OF m,c`;
+   if(!live||live.role!==ctx.role)fail(403,"TASK_ASSIGNMENT_DENIED");
    const [m]=await tx`SELECT id,role,status FROM clinic_memberships WHERE clinic_id=${cid(req)} AND id=${mid} FOR UPDATE`;
    if(!m)fail(404,"STAFF_NOT_FOUND");
    if(assigned){

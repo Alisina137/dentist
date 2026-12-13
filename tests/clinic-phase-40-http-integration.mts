@@ -191,6 +191,49 @@ try{
  ok(await web("/v1/patients/me",patient,clinicWebOrigin),403);
  ok(await call("/v1/ADMIN/plans","GET",undefined,"",adminOrigin,admin.bearer),403);
  ok(await call("/v1/TEAM/context","GET",undefined,"","",recToken,"clinic-mobile"),403);
+ // Phase45 uses synthetic rows only in the isolated test database. Verify two clinics, shared identity, distinct resources, and revocation.
+ const otherClinic=randomUUID(),otherOwner=unrelated.id,otherMembership=randomUUID(),assistantOtherMembership=randomUUID();
+ await sqlClient`INSERT INTO clinics(id,owner_user_id,legal_name,display_name,clinic_type,province,city,address,phone,email,status)
+ VALUES(${otherClinic},${otherOwner},'Synthetic second clinic','Synthetic second clinic','office','Kabul','Kabul','Synthetic address','0700123456','test@example.invalid','approved')`;
+ await sqlClient`INSERT INTO clinic_memberships(id,clinic_id,user_id,role,status) VALUES(${otherMembership},${otherClinic},${otherOwner},'owner','active'),(${assistantOtherMembership},${otherClinic},${assistant.id},'assistant','active')`;
+ const [assistantMember]=await sqlClient`SELECT id FROM clinic_memberships WHERE clinic_id=${clinic} AND user_id=${assistant.id}`;
+ const [verifiedDentist]=await sqlClient`SELECT m.id,d.draft_version FROM clinic_memberships m JOIN clinic_dentist_drafts d ON d.membership_id=m.id WHERE m.id=${newStaff.membershipId}`;
+ await sqlClient`INSERT INTO clinic_dentist_credential_cases(membership_id,clinic_id,status,approved_draft_version,valid_until,reviewed_by,reviewed_at) VALUES(${verifiedDentist.id},${clinic},'verified',${verifiedDentist.draft_version},current_date+365,${admin.id},now())`;
+ const patientA=randomUUID(),patientB=randomUUID(),patientForeign=randomUUID(),serviceA=randomUUID(),appointmentA=randomUUID();
+ for(const [id,cid,name,actor] of [[patientA,clinic,"Synthetic assigned",owner.id],[patientB,clinic,"Synthetic unassigned",owner.id],[patientForeign,otherClinic,"Synthetic foreign",otherOwner]]){
+  await sqlClient`INSERT INTO clinic_patients(id,clinic_id,patient_number,preferred_name,normalized_name,created_by,updated_by) VALUES(${id},${cid},${id},${name},${name.toLowerCase()},${actor},${actor})`;
+  await sqlClient`INSERT INTO clinic_patient_intakes(patient_id,clinic_id) VALUES(${id},${cid})`;
+ }
+ await sqlClient`INSERT INTO clinic_services(id,clinic_id,name,category,duration_minutes,base_price_afn,created_by,updated_by) VALUES(${serviceA},${clinic},'Synthetic appointment','General',30,100,${owner.id},${owner.id})`;
+ await sqlClient`INSERT INTO clinic_appointments(id,clinic_id,patient_id,service_id,provider_membership_id,service_version,service_name,service_category,service_price_afn,service_duration_minutes,preparation_minutes,start_at,end_at,status,source,created_by,updated_by)
+ VALUES(${appointmentA},${clinic},${patientA},${serviceA},${verifiedDentist.id},1,'Synthetic appointment','General',100,30,0,now(),now()+interval '30 minutes','arrived','staff',${owner.id},${owner.id})`;
+ const appointmentPath="/v1/appointments/clinics/"+clinic+"/appointments/"+appointmentA,taskPath=appointmentPath+"/assistant-tasks";
+ const registryRoot="/v1/registry/clinics/"+clinic+"/patients/",clinicalRoot="/v1/clinical/clinics/"+clinic+"/patients/";
+ const docCall=(path:string,method="GET",body?:unknown)=>call(path,method,body,"","",nativeDentistBearer,"clinic-mobile");
+ const assistantCall=(path:string,method="GET",body?:unknown)=>call(path,method,body,"","",assistant.bearer,"clinic-mobile");
+ ok(await docCall(registryRoot+patientA+"/intake"),200);
+ ok(await docCall(registryRoot+patientB+"/intake"),403);
+ ok(await docCall(registryRoot+patientForeign+"/intake"),404);
+ ok(await docCall(clinicalRoot+patientB+"/encounters","POST",{reason:"Unassigned synthetic visit"}),403);
+ ok(await applicantCall(registryRoot+patientForeign,"GET",undefined,mfaOwner),404);
+ ok(await assistantCall(appointmentPath),403);
+ ok(await assistantCall(clinicalRoot+patientA+"/encounters","POST",{reason:"Synthetic unassigned assistant draft",appointmentId:appointmentA}),403);
+ ok(await applicantCall(taskPath+"/"+assistantOtherMembership,"PUT",{assigned:true},mfaOwner),404);
+ ok(await assistantCall(taskPath+"/"+assistantMember.id,"PUT",{assigned:true}),403);
+ ok(await applicantCall(taskPath+"/"+assistantMember.id,"PUT",{assigned:true},mfaOwner),200);
+ ok(await assistantCall(appointmentPath),200);
+ const detail=ok(await assistantCall(clinicalRoot+patientA+"/encounters"),200);assert.equal(detail.encounters.length,0);
+ ok(await assistantCall(clinicalRoot+patientB+"/encounters"),403);
+ const draft=ok(await assistantCall(clinicalRoot+patientA+"/encounters","POST",{reason:"Synthetic assigned draft",appointmentId:appointmentA}),201);
+ ok(await assistantCall(clinicalRoot+patientA+"/encounters/"+draft.id),200);
+ ok(await assistantCall(clinicalRoot+patientA+"/encounters/"+draft.id+"/sign","POST",{confirmation:"SIGN",revision:1}),403);
+ ok(await applicantCall(taskPath+"/"+assistantMember.id,"PUT",{assigned:false},mfaOwner),200);
+ ok(await assistantCall(appointmentPath),403);
+ ok(await assistantCall(clinicalRoot+patientA+"/encounters/"+draft.id),403);
+ ok(await docCall(clinicalRoot+patientA+"/encounters/"+draft.id),200);
+ ok(await assistantCall("/v1/appointments/clinics/"+otherClinic+"/appointments/"+appointmentA),404);
+ await assert.rejects(sqlClient`INSERT INTO clinic_assistant_tasks(appointment_id,clinic_id,assistant_membership_id,assigned_by) VALUES(${appointmentA},${clinic},${assistantOtherMembership},${owner.id})`,(e:any)=>e.code==="23503");
+ console.log("PH45 resource isolation suite passed: two tenants, scoped clinical intake, explicit assistant tasks, revocation, cross-tenant database rejection");
  console.log("PH43 platform access suite passed: admin/receptionist web only, owner/dentist/assistant web and mobile, cross-workspace denial and first-login restrictions");
  console.log("PH42 first-login exchange passed: reserved alias, wrong credentials, atomic activation, replay denial, permanent login, tenant and clinical authorization");
  console.log("PH41 staff provisioning HTTP suite passed: owner MFA, hashed temporary credentials, suspended membership, rotation, revocation and bypass denial");

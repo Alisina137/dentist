@@ -41,6 +41,11 @@ const canView=(ctx:Awaited<ReturnType<typeof scope>>,actor:string,e:any)=>
  e.provider_membership_id===ctx.membership.id;
 const canSign=(ctx:Awaited<ReturnType<typeof scope>>,e:any)=>
  clinician(ctx)&&e.provider_membership_id===ctx.membership.id;
+async function checkProcedureScope(clinicId:string,note:{performedProcedures:{serviceId:string|null}[]}){
+ if(permitsLegacyClinicFixtures())return;
+ const ids=[...new Set(note.performedProcedures.map(p=>p.serviceId).filter((id):id is string=>!!id))];
+ if(ids.length){const rows=await sqlClient`SELECT id FROM clinic_services WHERE clinic_id=${clinicId} AND id=ANY(${ids}::text[])`;if(rows.length!==ids.length)fail(422,"INVALID_PROCEDURE_SERVICE");}
+}
 async function audit(actor:string,clinicId:string,action:string,id:string){
  await db.insert(schema.auditEvent).values({id:randomUUID(),actorId:actor,
   clinicId,action,subjectType:"clinical",subjectId:id,outcome:"success"});
@@ -201,6 +206,7 @@ export function clinicalRouter(){
   const ctx=await access(req,cid(req),true);const patient=await getPatient(cid(req),pid(req));
   if(patient.status!=="active")fail(409,"PATIENT_INACTIVE");
   const note=noteInput(req.body);
+  await checkProcedureScope(cid(req),note);
   if(!note.reason)fail(422,"REQUIRED_COMPLAINT");
   const appointmentId=string(req.body?.appointmentId,100)||null;
   let providerId=ctx.membership.id;
@@ -256,7 +262,7 @@ export function clinicalRouter(){
  }));
  clinics.patch("/patients/:patientId/encounters/:encounterId",wrap(async(req,res)=>{
   const ctx=await access(req,cid(req),true);
-  const note=noteInput(req.body);if(!note.reason)fail(422,"REQUIRED_COMPLAINT");
+  const note=noteInput(req.body);await checkProcedureScope(cid(req),note);if(!note.reason)fail(422,"REQUIRED_COMPLAINT");
   const rev=revision(req.body?.revision);
   const id=String(req.params.encounterId);let newRev=rev+1;
   await sqlClient.begin(async tx=>{
@@ -301,6 +307,7 @@ export function clinicalRouter(){
   const ctx=await access(req,cid(req),true);
   if(!clinician(ctx))fail(403,"ONLY_CLINICIAN_MAY_AMEND");
   const note=noteInput(req.body,true),rev=revision(req.body?.revision);
+  await checkProcedureScope(cid(req),note);
   const reason=string(req.body?.correctionReason,500,true);
   if(reason.length<10)fail(422,"AMENDMENT_REASON_REQUIRED");
   const id=String(req.params.encounterId);
