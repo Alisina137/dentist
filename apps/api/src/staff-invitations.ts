@@ -71,6 +71,7 @@ export function staffInvitationsRouter(){
   }));
   router.use(authStaff);
   router.post("/accept",work(async(req,res)=>{
+    if(!permitsLegacyClinicFixtures())fail(409,"USE_OWNER_PROVISIONING");
     const raw=required(req.body?.token,30,100,"TOKEN");
     const i=await db.query.clinicInvitation.findFirst({where:eq(schema.clinicInvitation.tokenHash,digest(raw))});
     if(!i||i.status!=="pending")fail(409,"INVITATION_UNAVAILABLE");
@@ -128,6 +129,7 @@ export function clinicInviteRouter(){
   router.post("/",work(async(req,res)=>{
     const cid=String(req.params.clinicId);
     const scope=await permission(req,cid,"staff.invite",true);
+    if(!permitsLegacyClinicFixtures())fail(409,"USE_OWNER_PROVISIONING");
     const email=emailOf(req.body?.email);
     const role=req.body?.role;
     if(!roleValid(role)||!mayAssign(scope.role,role))fail(403,"ROLE_CEILING");
@@ -169,6 +171,7 @@ export function clinicInviteRouter(){
   router.post("/:invitationId/resend",work(async(req,res)=>{
     const cid=String(req.params.clinicId),iid=String(req.params.invitationId);
     const scope=await permission(req,cid,"staff.invite",true);
+    if(!permitsLegacyClinicFixtures())fail(409,"USE_OWNER_PROVISIONING");
     const invite=await db.query.clinicInvitation.findFirst({where:and(
       eq(schema.clinicInvitation.id,iid),eq(schema.clinicInvitation.clinicId,cid)
     )});

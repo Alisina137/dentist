@@ -156,6 +156,10 @@ export function staffManagementRouter(){
     if(m.role==="owner"||m.userId===req.actor!.id||(!mayAssign(ctx.role,m.role,m.role)&&!(ctx.role==="owner"&&isLegacyClinicRole(m.role))))
       fail(403,"PROTECTED_MEMBERSHIP");
     const action=String(req.body?.action);
+    if(action==="reactivate"&&await db.query.clinicStaffCredential.findFirst({where:eq(schema.clinicStaffCredential.membershipId,m.id)})){
+      const consumed=await db.query.clinicStaffCredential.findFirst({where:and(eq(schema.clinicStaffCredential.membershipId,m.id),eq(schema.clinicStaffCredential.state,"consumed"))});
+      if(!consumed)fail(409,"STAFF_FIRST_LOGIN_REQUIRED");
+    }
     if(!permitsLegacyClinicFixtures()&&isLegacyClinicRole(m.role)&&action==="reactivate")fail(403,"LEGACY_ROLE_RECONCILIATION_REQUIRED");
     const transitions:Record<string,string[]>={suspend:["active"],reactivate:["suspended"],
       revoke:["active","suspended"]};
@@ -170,6 +174,7 @@ export function staffManagementRouter(){
       }).where(and(eq(schema.clinicMembership.id,m.id),eq(schema.clinicMembership.status,m.status)))
         .returning({id:schema.clinicMembership.id});
       if(!changed.length)fail(409,"STALE_MEMBERSHIP");
+      if(status==="revoked")await tx.execute(sql`UPDATE clinic_staff_credentials SET state='revoked',revoked_at=now() WHERE membership_id=${m.id} AND state='pending'`);
       if(status!=="active"){
         await revokeSessions(tx,m.userId);
         await tx.update(schema.clinicInvitation).set({status:"revoked",resolvedAt:new Date(),updatedAt:new Date()})

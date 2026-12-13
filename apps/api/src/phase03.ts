@@ -6,6 +6,7 @@ import { AccessFault, authStaff, capabilities, revokeSessions,
   type Role, type StaffRequest } from "./staff-access.js";
 import { staffInvitationsRouter, clinicInviteRouter } from "./staff-invitations.js";
 import { staffManagementRouter } from "./staff-management.js";
+import {staffProvisioningRouter} from "./staff-provisioning.js";
 import {allowsClinicMembership,canonicalClinicRole,verifiedClinicalAffiliation} from "./role-policy.js";
 import {permitsLegacyClinicFixtures} from "./legacy-clinic-fixture-policy.js";
 const work=(fn:(req:StaffRequest,res:Response)=>Promise<void>)=>
@@ -26,6 +27,7 @@ export function phase03Router(){
   });
   router.use("/invitations",staffInvitationsRouter());
   router.use("/clinics/:clinicId/invitations",clinicInviteRouter());
+  router.use("/clinics/:clinicId/provisioning",staffProvisioningRouter());
   router.use("/clinics/:clinicId",staffManagementRouter());
   router.use(authStaff);
   router.get("/context",work(async(req,res)=>{
