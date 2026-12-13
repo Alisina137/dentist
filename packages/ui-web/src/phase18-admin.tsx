@@ -444,13 +444,6 @@ function OperationSettings({busy,setBusy,signal,reload,message}:DeskProps){
    setTpl(initialTemplate);setEditingTemplate("");reload();message(t("save"),true)}
   catch(e){message(e instanceof Error?e.message:t("error"))}finally{setBusy(false)}
  }
- async function grant(e:FormEvent){
-  e.preventDefault();if(!grantVerified||busy)return;
-  setBusy(true);
-  try{await call18("/support/admin/agents","POST",{email});
-   setEmail("");setGrantVerified(false);reload();message(t("save"),true)}
-  catch(e){message(e instanceof Error?e.message:t("error"))}finally{setBusy(false)}
- }
  async function revoke(id:string){
   if(revokeId!==id||!revokeConfirmed||busy)return;
   setBusy(true);
@@ -499,12 +492,7 @@ function OperationSettings({busy,setBusy,signal,reload,message}:DeskProps){
      <div className="adm-f-settings-actions"><button type="button" disabled={busy} className="btn btn-secondary" onClick={()=>{setTpl(initialTemplate);setEditingTemplate("");}}>{o("resetEditor")}</button>
       <button disabled={busy} className="btn btn-primary" type="submit">{editingTemplate?o("saveChanges"):o("create")}</button></div>
     </form></div>:<div className="adm-f-settings"><p className="adm-f-settings-intro"><CareIcon name="shield" size={18}/>{o("agentIntro")}</p><div className="p18-split">
-    <form className="p18-form" onSubmit={grant}>
-     <label>{o("email")}<input type="email" required minLength={5} maxLength={160}
-      autoComplete="email" value={email} onChange={e=>setEmail(e.target.value)}/></label>
-     <label className="p18-check"><input type="checkbox" checked={grantVerified} required
-      onChange={e=>setGrantVerified(e.target.checked)}/>{o("confirmGrant")}</label>
-     <button disabled={busy||!grantVerified} className="btn btn-primary" type="submit">{o("grant")}</button></form>
+    <p role="status">{locale==="en"?"Legacy support accounts are retired. Existing records can be revoked, but new grants are disabled.":locale==="ps-AF"?"پخواني د ملاتړ حسابونه بند شوي دي؛ نوي صلاحیتونه نه ورکول کېږي.":"حساب‌های قدیمی پشتیبانی بازنشسته شده‌اند؛ صلاحیت جدید داده نمی‌شود."}</p>
     <div className="p18-table"><label>{o("findAgent")}<input type="search" maxLength={80} value={agentSearch}
      onChange={e=>setAgentSearch(e.target.value)}/></label>
      {visibleAgents.length?visibleAgents.map(a=>

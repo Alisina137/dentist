@@ -1066,10 +1066,10 @@ function StaffDetail({space,ctx}:{space:Space,ctx:Context}){
  if(!data)return <Busy/>;
  const member=data.member;
  const manager=space.role==="manager";
- const options=staffAssignableRoles(space.role);
+ const options=staffAssignableRoles(space.role).filter(value=>member.role!=="cashier"||value==="receptionist");
  const canChange=data.canManage&&staffMayManage(space.role,member.role as StaffRole,
   memberId===space.membershipId,member.status as StaffState)&&ctx.mfaEnabled;
- const canChangeRole=canChange&&member.status==="active";
+ const canChangeRole=canChange&&(member.status==="active"||member.status==="suspended"&&["manager","cashier"].includes(member.role));
  const editableOptions=options.filter(value=>value!==member.role);
  return <div className="staff-gap">
   <a className="text-link" href={space.capabilities.includes("staff.read")?
@@ -1101,7 +1101,7 @@ function StaffDetail({space,ctx}:{space:Space,ctx:Context}){
        <CareIcon name="edit" size={17}/>{t("change")}</button>
       {member.status==="active"&&<button className="btn btn-secondary" disabled={busy||!canChange||reason.trim().length<5}
        onClick={()=>action("/status",{action:"suspend",reason},true)}>{t("suspend")}</button>}
-      {member.status==="suspended"&&<button className="btn btn-secondary" disabled={busy||!canChange||reason.trim().length<5}
+      {member.status==="suspended"&&!["manager","cashier"].includes(member.role)&&<button className="btn btn-secondary" disabled={busy||!canChange||reason.trim().length<5}
        onClick={()=>action("/status",{action:"reactivate",reason},true)}>{t("reactivate")}</button>}
       {member.status!=="revoked"&&<button className="btn btn-secondary" disabled={busy||!canChange||reason.trim().length<5}
        onClick={()=>action("/status",{action:"revoke",reason},true)}>{t("revoke")}</button>}
@@ -1112,14 +1112,7 @@ function StaffDetail({space,ctx}:{space:Space,ctx:Context}){
     <p className="muted staff-small">{t("ownerSafe")} {t("suspendedInfo")}</p>
    </>}
   </section>}
-  {data.canManage&&space.role==="owner"&&member.role==="manager"&&ctx.mfaEnabled&&
-   <section className="card panel"><h2>{t("clinicalAffiliation")}</h2>
-    <p className="muted">{t("notPublic")}</p>
-    <button className="btn btn-secondary" disabled={busy||!canChange||reason.trim().length<5}
-     onClick={()=>action("/clinician",{enabled:!member.clinicianEnabled,reason},true)}>
-     {t(member.clinicianEnabled?"clinicianOff":"clinicianOn")}</button>
-    <p className="muted staff-small">{t("roleReason")}: {t("reason")}</p>
-   </section>}
+
   {member.reason&&<Banner kind="warning">{t("reason")}: {member.reason}</Banner>}
   {(member.role==="dentist"||member.clinicianEnabled||data.canEditDentist)&&draft&&<section className="card panel">
    <h2>{t("profile")}</h2><Banner kind="warning">{t("notPublic")}</Banner>

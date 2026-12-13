@@ -1,3 +1,4 @@
+import {patientIdentityAllowed} from "./role-policy.js";
 import {randomUUID} from "node:crypto";
 import {Router,type Request,type Response,type NextFunction} from "express";
 import {fromNodeHeaders} from "better-auth/node";
@@ -59,6 +60,7 @@ async function identity(req:ReviewedReq,res:Response,next:NextFunction){
 }
 async function patient(req:ReviewedReq,res:Response,next:NextFunction){
  try{
+  if(!await patientIdentityAllowed(req.actor!)){res.status(403).json({code:"PLATFORM_WORKSPACE_ONLY"});return}
   const [profile]=await sqlClient`SELECT user_id FROM patient_profiles WHERE user_id=${req.actor!}`;
   if(!profile){res.status(403).json({code:"PATIENT_ONBOARDING_REQUIRED"});return}
   next();

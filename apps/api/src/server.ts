@@ -1,3 +1,4 @@
+import {platformGrants} from "./role-policy.js";
 import express, { type NextFunction, type Request, type Response } from "express";
 import cors from "cors";
 import helmet from "helmet";
@@ -144,7 +145,7 @@ app.get("/v1/public/status", (_req, res) => res.json({
 }));
 
 type Identity = { id: string; name: string; email: string; emailVerified: boolean; twoFactorEnabled?: boolean };
-type Context = { identity: Identity; isPlatformAdmin: boolean; adminMfaVerified: boolean };
+type Context = { identity: Identity; isPlatformAdmin: boolean; adminMfaVerified: boolean; platformRestricted:boolean };
 type AuthenticatedRequest = Request & { identityContext?: Context };
 
 async function loadIdentity(req: AuthenticatedRequest, res: Response, next: NextFunction) {
@@ -161,7 +162,9 @@ async function loadIdentity(req: AuthenticatedRequest, res: Response, next: Next
       ? await db.query.twoFactor.findFirst({ where: eq(schema.twoFactor.userId, current.user.id) })
       : null;
     const mfa = hasAdminAccess(membership, true, Boolean(current.user.twoFactorEnabled && factor?.verified));
+    const grants=await platformGrants(current.user.id);
     req.identityContext = {
+      platformRestricted:grants.admin||grants.support,
       identity: {
         id: current.user.id, name: current.user.name, email: current.user.email,
         emailVerified: current.user.emailVerified, twoFactorEnabled: Boolean(current.user.twoFactorEnabled)
@@ -205,7 +208,7 @@ app.put("/v1/me/preferences", loadIdentity, async (req: AuthenticatedRequest, re
 });
 
 app.get("/v1/clinic/home", loadIdentity, (req: AuthenticatedRequest, res) => {
-  if (req.identityContext!.isPlatformAdmin) {
+  if (req.identityContext!.platformRestricted) {
     res.status(403).json({ code: "WRONG_WORKSPACE", messageKey: "errors.denied" });
     return;
   }

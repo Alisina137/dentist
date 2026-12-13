@@ -117,3 +117,7 @@ jobs:
           pnpm exec tsx tests/clinic-phase-37-http-integration.mts || { grep 'PH37 unexpected error' /tmp/dandanlink-api.log | tail -n 10 || true; exit 1; }
           pnpm exec tsx tests/clinic-phase-38-http-integration.mts || { grep 'PH38 unexpected error' /tmp/dandanlink-api.log | tail -n 10 || true; exit 1; }
           node tests/dev-no-email-integration.mjs
+          # Exercise the production role policy on a separate loopback test server with legacy fixture mode disabled.
+          DANDANLINK_LEGACY_FIXTURE_MODE=false PORT=4001 API_BASE_URL=http://localhost:4001 pnpm --filter @dandanlink/api start > /tmp/dandanlink-phase40.log 2>&1 &
+          for i in $(seq 1 40); do if curl -fsS http://localhost:4001/ready >/dev/null 2>&1; then break; fi; sleep 1; done
+          pnpm exec tsx tests/clinic-phase-40-http-integration.mts

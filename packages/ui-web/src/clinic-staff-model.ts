@@ -8,17 +8,16 @@ export function staffTab(value:string|null):StaffTab{
  return value==="dentists"||value==="invitations"?value:"team";
 }
 export function staffMayInvite(role:StaffRole,mfa:boolean):boolean{
- return mfa&&(role==="owner"||role==="manager");
+ return mfa&&role==="owner";
 }
 export function staffAssignableRoles(role:StaffRole):StaffRole[]{
- return role==="owner"?["manager","dentist","receptionist","assistant","cashier"]:
-  role==="manager"?["dentist","receptionist","assistant","cashier"]:[];
+ return role==="owner"?["dentist","receptionist","assistant"]:[];
 }
 export function staffMayManage(actorRole:StaffRole,targetRole:StaffRole,
  isSelf:boolean,targetStatus:StaffState):boolean{
  if(isSelf||targetRole==="owner"||targetStatus==="revoked")return false;
  if(actorRole==="owner")return true;
- return actorRole==="manager"&&targetRole!=="manager";
+ return false;
 }
 export function staffEmail(value:string):string|null{
  const trimmed=value.trim().toLowerCase();
