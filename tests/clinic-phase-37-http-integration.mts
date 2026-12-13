@@ -2,12 +2,20 @@ import assert from "node:assert/strict";
 import {randomUUID} from "node:crypto";
 import {sqlClient} from "../packages/db/src/client.js";
 if(process.env.NODE_ENV!=="test"||!process.env.DATABASE_URL?.includes("/dandan_test"))throw Error("Test database required");
-const base="http://localhost:4000",root="/v1/owner-applications",tag=randomUUID(),a=tag+"a",b=tag+"b",u=tag+"u",admin=tag+"admin";
-const session=async(id:string,verified:boolean)=>{
- const token=randomUUID()+randomUUID();
- await sqlClient`INSERT INTO auth_users(id,name,email,email_verified) VALUES(${id},'Synthetic',${id+'@example.invalid'},${verified})`;
- await sqlClient`INSERT INTO auth_sessions(id,user_id,token,expires_at) VALUES(${randomUUID()},${id},${token},now()+interval '1 hour')`;
- return token;
+const base="http://localhost:4000",root="/v1/owner-applications",tag=randomUUID();
+const password="Dandan-Phase37-SyntheticPassword!";
+const session=async(label:string,verified:boolean)=>{
+ const email=tag+"-"+label+"@example.invalid";
+ const headers={origin:"http://localhost:3002","content-type":"application/json"};
+ const signup=await fetch(base+"/api/auth/sign-up/email",{method:"POST",headers,body:JSON.stringify({name:"Synthetic "+label,email,password,callbackURL:"http://localhost:3002/verify"})});
+ assert.ok([200,201].includes(signup.status),"Synthetic signup failed");
+ const [row]=await sqlClient`UPDATE auth_users SET email_verified=true WHERE email=${email} RETURNING id`;
+ assert.ok(row);
+ const signed=await fetch(base+"/api/auth/sign-in/email",{method:"POST",headers,body:JSON.stringify({email,password})});
+ assert.equal(signed.status,200);
+ const token=signed.headers.get("set-auth-token");assert.ok(token,"Signed bearer token required");
+ if(!verified)await sqlClient`UPDATE auth_users SET email_verified=false WHERE id=${row.id}`;
+ return {id:String(row.id),token};
 };
 const call=async(path:string,method="GET",payload?:unknown,token?:string,origin="http://localhost:3002")=>{
  const r=await fetch(base+path,{method,headers:{origin,...(token?{authorization:"Bearer "+token}:{}),...(payload===undefined?{}:{"content-type":"application/json"})},body:payload===undefined?undefined:JSON.stringify(payload)});
@@ -15,7 +23,8 @@ const call=async(path:string,method="GET",payload?:unknown,token?:string,origin=
 };
 function expect(r:{status:number;data:any},status:number){assert.equal(r.status,status,JSON.stringify(r.data));return r.data}
 try{
- const [ta,tb,tu,tadmin]=await Promise.all([session(a,true),session(b,true),session(u,false),session(admin,true)]);
+ const aa=await session("applicant",true),bb=await session("other",true),uu=await session("unverified",false),ad=await session("admin",true);
+ const a=aa.id,admin=ad.id,ta=aa.token,tb=bb.token,tu=uu.token,tadmin=ad.token;
  await sqlClient`INSERT INTO platform_admins(user_id) VALUES(${admin})`;
  expect(await call(root),401);
  expect(await call(root,"GET",undefined,tu),403);

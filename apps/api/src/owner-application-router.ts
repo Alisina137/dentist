@@ -9,7 +9,6 @@ class Fault extends Error{constructor(public status:number,public code:string){s
 function fail(status:number,code:string):never{throw new Fault(status,code)}
 const run=(fn:(req:R,res:Response)=>Promise<void>)=>(req:R,res:Response,next:NextFunction)=>{fn(req,res).catch(next)};
 const editable=(state:string)=>state==="draft"||state==="needs_info";
-const openStates=["draft","submitted","needs_info","approved_pending_plan"];
 const fields={legalName:120,displayName:100,clinicType:20,province:80,city:80,district:80,address:250,phone:22,email:160,licenseNumber:80,plannedDentistCount:3} as const;
 function bodyObject(input:unknown):Record<string,unknown>{
  if(!input||typeof input!=="object"||Array.isArray(input))fail(422,"INVALID_BODY");
@@ -82,9 +81,9 @@ export function ownerApplicationRouter(){
    const session=await auth.api.getSession({headers:fromNodeHeaders(req.headers)});
    if(!session?.user)fail(401,"AUTH_REQUIRED");
    if(session.user.emailVerified!==true)fail(403,"EMAIL_VERIFICATION_REQUIRED");
-   const [actor]=await sqlClient`SELECT u.id,u.email_verified,EXISTS(SELECT 1 FROM platform_admins a WHERE a.user_id=u.id AND a.revoked_at IS NULL) AS admin FROM auth_users u WHERE u.id=${session.user.id}`;
+   const [actor]=await sqlClient`SELECT u.id,u.email_verified,EXISTS(SELECT 1 FROM platform_admins a WHERE a.user_id=u.id AND a.revoked_at IS NULL) AS admin,EXISTS(SELECT 1 FROM platform_support_agents a WHERE a.user_id=u.id AND a.revoked_at IS NULL) AS support FROM auth_users u WHERE u.id=${session.user.id}`;
    if(!actor||!actor.email_verified)fail(403,"EMAIL_VERIFICATION_REQUIRED");
-   if(actor.admin)fail(403,"WORKSPACE_DENIED");
+   if(actor.admin||actor.support)fail(403,"WORKSPACE_DENIED");
    req.applicantId=actor.id;next();
   })().catch(next);
  });
@@ -97,7 +96,7 @@ export function ownerApplicationRouter(){
   const actor=req.applicantId!,application=randomUUID();
   const row=await sqlClient.begin(async tx=>{
    await tx`SELECT id FROM auth_users WHERE id=${actor} FOR UPDATE`;
-   const [existing]=await tx`SELECT * FROM clinic_owner_applications WHERE applicant_user_id=${actor} AND state IN ${tx(openStates)}`;
+   const [existing]=await tx`SELECT * FROM clinic_owner_applications WHERE applicant_user_id=${actor} AND state IN ('draft','submitted','needs_info','approved_pending_plan')`;
    if(existing)fail(409,"OPEN_APPLICATION_EXISTS");
    const [created]=await tx`INSERT INTO clinic_owner_applications(id,applicant_user_id) VALUES(${application},${actor}) RETURNING *`;
    await audit(tx,actor,application,"owner_application.created");return created;

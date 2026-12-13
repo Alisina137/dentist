@@ -25,7 +25,7 @@ export function OwnerApplicationPortal({audience="patient"}:{audience?:"patient"
  const a=data?.application,editable=a?.state==="draft"||a?.state==="needs_info";
  async function act(work:()=>Promise<unknown>,message=""){const ticket=++generation.current;setBusy(true);setErr("");setCode("");setNotice("");try{await work();if(ticket!==generation.current)return;await load();setNotice(message)}
  catch(e){if(ticket===generation.current){setErr("error");setCode(e instanceof RequestError?e.code:"REQUEST_FAILED");setBusy(false)}}}
- async function upload(file:File){if(!a)return;if(file.size>2097152||file.size<8){setErr("error");return}const bytes=new Uint8Array(await file.arrayBuffer());let raw="";for(let i=0;i<bytes.length;i+=8192)raw+=String.fromCharCode(...bytes.subarray(i,i+8192));
+ async function upload(file:File){if(!a)return;if(file.size>2097152||file.size<8)throw new RequestError(422,"INVALID_FILE_SIZE");const bytes=new Uint8Array(await file.arrayBuffer());let raw="";for(let i=0;i<bytes.length;i+=8192)raw+=String.fromCharCode(...bytes.subarray(i,i+8192));
  await request("/"+a.id+"/evidence","POST",{revision:a.revision,fileName:file.name,contentBase64:btoa(raw)})}
  const login=audience==="clinic"?"/clinic/login":"/login?next=%2Faccount%2Fclinic-ownership";
  return <main className="p14-page" dir={lang==="en"?"ltr":"rtl"} style={{maxWidth:850,margin:"24px auto",padding:16}}>

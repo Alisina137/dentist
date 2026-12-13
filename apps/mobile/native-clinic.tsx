@@ -766,7 +766,7 @@ export function NativeClinicApp({onChangeWorkspace}:{onChangeWorkspace:()=>void}
       onPress={()=>{setCreatingNew(true);setDraft({...blankClinicDraft});setStage(0)}}/>
     </View>:!active?<View style={{gap:14}}>
      <Card><SectionTitle text={t.noClinic} hint={t.noClinicBody}/>
-      <Action text={t.start} onPress={()=>{setTab("onboard");setStage(0);setError("");setMessage("")}} icon="plus"/>
+      <Action text={locale==="en"?"Clinic ownership application":locale==="ps-AF"?"د کلینیک د مالکیت غوښتنلیک":"درخواست مالکیت کلینیک"} onPress={()=>{setTab("onboard");setStage(0);setError("");setMessage("")}} icon="plus"/>
       <Text style={st.caption}>{t.needLogin}</Text>
      </Card>
      <NativeInviteAcceptance locale={locale} request={phase20Request}
