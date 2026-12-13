@@ -641,10 +641,7 @@ export function NativeClinicApp(){
    <View style={st.brandIcon}><PatientIcon name="tooth" size={24} color="#fff"/></View>
    <View style={st.brandCopy}><Text style={st.brandTitle}>DandanLink</Text>
     <Text numberOfLines={1} style={st.brandSubtitle}>{t.workspace}</Text></View>
-   <Pressable accessibilityRole="button" accessibilityLabel={t.switch}
-    accessibilityHint={t.privacy} onPress={()=>{void changeWorkspace()}}
-    style={st.headerButton}><PatientIcon name="home" size={19} color="#e1effa"/>
-    <Text style={st.headerButtonText}>{t.switch}</Text></Pressable>
+   {token&&<Pressable accessibilityRole="button" accessibilityLabel={t.signout} onPress={()=>{void signOut()}} style={st.headerButton}><Text style={st.headerButtonText}>{t.signout}</Text></Pressable>}
   </View>
   <ScrollView key={token?(tab+":"+(selected||"none")):"auth"}
    style={{flex:1}} keyboardShouldPersistTaps="handled"
