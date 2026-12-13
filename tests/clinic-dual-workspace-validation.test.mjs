@@ -92,8 +92,9 @@ test("patient/clinic onboarding: no unverified health data in local storage or p
  const clinicApi=read("apps/api/src/phase02.ts");
  const db=read("packages/db/src/schema.ts");
  const migration=read("packages/db/migrations/0022_clinic_planned_staffing.sql");
- assert.ok(app.includes("<WorkspaceRouter"));
- assert.ok(app.includes("<NativeClinicApp"));
+ assert.ok(!app.includes("<WorkspaceRouter"));
+ assert.ok(!app.includes("<NativeClinicApp"));
+ assert.ok(read("apps/mobile/ClinicApp.tsx").includes("<NativeClinicApp"));
  assert.ok(app.includes("<NativeAuthProvider>"));
  assert.ok(choice.includes("dandanlink.mobile.workspace.v1"));
  assert.ok(choice.includes("onChangeWorkspace")===false);

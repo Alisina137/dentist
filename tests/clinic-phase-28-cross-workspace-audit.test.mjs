@@ -160,7 +160,7 @@ test("C28-05 patient native MFA parity: signed bearer only AFTER existing server
 });
 test("C28-06 full roles and all patient/admin/clinic major app entrypoints exist",()=>{
  for(const path of [
-  "apps/mobile/App.tsx","apps/mobile/native-workspace-choice.tsx",
+  "apps/mobile/App.tsx","apps/mobile/ClinicApp.tsx",
   "apps/mobile/native-clinic.tsx","apps/mobile/native-patient.tsx",
   "apps/admin-web/app/admin/clinics/page.tsx",
   "apps/admin-web/app/admin/dentists/page.tsx",
@@ -182,6 +182,7 @@ test("C28-06 full roles and all patient/admin/clinic major app entrypoints exist
  assert.match(pilot,/PH19_PILOT_RELEASE_ENABLED/);
  assert.match(pilot,/protectHealthWrites/);
  assert.match(pilot,/PH19_PENETRATION_TEST_APPROVED/);
- assert.match(read("apps/mobile/App.tsx"),/<WorkspaceRouter/);
+ assert.doesNotMatch(read("apps/mobile/App.tsx"),/<WorkspaceRouter/);
+ assert.match(read("apps/mobile/ClinicApp.tsx"),/<NativeClinicApp/);
  assert.match(read("apps/mobile/native-clinic.tsx"),/NativeClinicPhase27/);
 });
