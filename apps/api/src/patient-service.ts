@@ -14,8 +14,7 @@ export async function patientAccess(req:StaffRequest,cid:string,mode:Mode){
   if(mode==="read")allowed=readRoles.includes(ctx.role);
   if(mode==="write")allowed=writeRoles.includes(ctx.role);
   if(mode==="import")allowed=importRoles.includes(ctx.role);
-  if(mode==="clinical")allowed=ctx.role==="dentist"||ctx.membership.clinicianEnabled &&
-    ["owner","manager"].includes(ctx.role);
+  if(mode==="clinical")allowed=ctx.clinicalAuthorized;
   if(!allowed){
     // Permission logs contain only a capability and tenant, never patient identifiers or content.
     await db.insert(schema.auditEvent).values({

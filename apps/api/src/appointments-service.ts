@@ -28,7 +28,7 @@ export async function appointmentAccess(req:StaffRequest,cid:string,mode:Appoint
  const permitted=mode==="read"?["owner","manager","dentist","receptionist","assistant"].includes(role):
  mode==="schedule"?["owner","manager","receptionist","dentist"].includes(role):
  mode==="arrival"?["owner","manager","receptionist"].includes(role):
- role==="dentist"||(["owner","manager"].includes(role)&&ctx.membership.clinicianEnabled);
+ ctx.clinicalAuthorized;
  if(!permitted)fail(403,"APPOINTMENT_ROLE_DENIED");
  if(mode!=="read"){
   if(ctx.clinic.status==="suspended")fail(403,"CLINIC_SUSPENDED");
@@ -53,8 +53,7 @@ export function mayScheduleProvider(ctx:ActorContext,provider:string){
  return ctx.role!=="dentist"||provider===ctx.membership.id;
 }
 export function mayChangeClinically(ctx:ActorContext,a:Appointment){
- return ctx.role==="dentist"?a.providerMembershipId===ctx.membership.id:
-  ["owner","manager"].includes(ctx.role)&&ctx.membership.clinicianEnabled;
+ return ctx.clinicalAuthorized&&(ctx.role==="dentist"?a.providerMembershipId===ctx.membership.id:["owner","manager"].includes(ctx.role));
 }
 function allowedAction(ctx:ActorContext,a:Appointment,target:string){
  if(!statuses.includes(target))fail(422,"INVALID_APPOINTMENT_STATUS");

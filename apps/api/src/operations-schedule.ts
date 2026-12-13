@@ -3,6 +3,7 @@ import { and, asc, eq, gt, gte, inArray, lte, sql } from "drizzle-orm";
 import { db, schema } from "@dandanlink/db";
 import { fail, weekInput, exceptionData, weekday, overlaps, availableIn, type Shift } from "./operations-validation.js";
 import { lockClinic, opsAudit } from "./operations-catalog.js";
+import {verifiedClinicalAffiliation} from "./role-policy.js";
 
 
 /** PH06 protects recorded future bookings against destructive schedule edits. */
@@ -33,7 +34,7 @@ export async function clinicians(cid:string){
  const memberships=await db.select().from(schema.clinicMembership).where(and(
   eq(schema.clinicMembership.clinicId,cid),eq(schema.clinicMembership.status,"active")
  ));
- const valid=memberships.filter(m=>m.role==="dentist"||m.clinicianEnabled);
+ const valid=(await Promise.all(memberships.map(async m=>await verifiedClinicalAffiliation(m)?m:null))).filter(m=>m!==null);
  const result=[];
  for(const member of valid){
   const account=await db.query.user.findFirst({
@@ -61,7 +62,7 @@ export async function eligibleDoctor(cid:string,membershipId:string){
  const staff=await db.query.clinicMembership.findFirst({where:and(
   eq(schema.clinicMembership.id,membershipId),eq(schema.clinicMembership.clinicId,cid)
  )});
- if(!staff||staff.status!=="active"||!(staff.role==="dentist"||staff.clinicianEnabled))
+ if(!staff||!await verifiedClinicalAffiliation(staff))
   fail(422,"INVALID_DENTIST");
  return staff;
 }

@@ -16,8 +16,7 @@ const route=(fn:(req:StaffRequest,res:Response)=>Promise<void>)=>
 const cid=(r:StaffRequest)=>String(r.params.clinicId);
 const pid=(r:StaffRequest)=>String(r.params.patientId);
 const noStore=(res:Response)=>res.setHeader("Cache-Control","private, no-store");
-const clinician=(c:Ctx)=>c.role==="dentist"||
- (["owner","manager"].includes(c.role)&&c.membership.clinicianEnabled);
+const clinician=(c:Ctx)=>c.clinicalAuthorized;
 function str(v:unknown,min:number,max:number,key:string):string{
  if(typeof v!=="string"||v.trim().length<min||v.trim().length>max)reject(422,"INVALID_"+key);
  return v.trim();

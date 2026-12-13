@@ -1,9 +1,11 @@
 import { randomUUID } from "node:crypto";
 import { Router, type Request, type Response, type NextFunction } from "express";
-import { and, desc, eq, inArray, or } from "drizzle-orm";
+import { and, desc, eq, inArray, or, sql } from "drizzle-orm";
 import { db, schema } from "@dandanlink/db";
 import { audit, authStaff, capabilities, fail, mayAssign, optional, outbox,
   permission, required, revokeSessions, roleValid, scope, type StaffRequest } from "./staff-access.js";
+import {isLegacyClinicRole} from "./role-policy.js";
+import {permitsLegacyClinicFixtures} from "./legacy-clinic-fixture-policy.js";
 type Member=typeof schema.clinicMembership.$inferSelect;
 const work=(fn:(req:StaffRequest,res:Response)=>Promise<void>)=>
   (req:StaffRequest,res:Response,next:NextFunction)=>{fn(req,res).catch(next);};
@@ -116,14 +118,15 @@ export function staffManagementRouter(){
     if(m.role==="owner"||m.userId===req.actor!.id)fail(403,"PROTECTED_MEMBERSHIP");
     const nextRole=req.body?.role;
     if(!roleValid(nextRole)||!mayAssign(ctx.role,nextRole,m.role))fail(403,"ROLE_CEILING");
-    if(m.status!=="active")fail(409,"MEMBERSHIP_INACTIVE");
+    if(m.status!=="active"&&!(isLegacyClinicRole(m.role)&&m.status==="suspended"))fail(409,"MEMBERSHIP_INACTIVE");
+    if(!permitsLegacyClinicFixtures()&&m.role==="cashier"&&nextRole!=="receptionist")fail(403,"LEGACY_CASHIER_REVIEW_REQUIRED");
     if(m.role===nextRole)fail(409,"ROLE_UNCHANGED");
     const reason=required(req.body?.reason,5,300,"REASON");
     await db.transaction(async tx=>{
       const changed=await tx.update(schema.clinicMembership).set({
         role:nextRole,clinicianEnabled:nextRole==="dentist" || (nextRole==="manager"&&m.clinicianEnabled),changedAt:new Date(),reason
       }).where(and(eq(schema.clinicMembership.id,m.id),eq(schema.clinicMembership.role,m.role),
-        eq(schema.clinicMembership.status,"active"))).returning({id:schema.clinicMembership.id});
+        eq(schema.clinicMembership.status,m.status))).returning({id:schema.clinicMembership.id});
       if(!changed.length)fail(409,"STALE_MEMBERSHIP");
       if(nextRole==="dentist"){
         const u=await db.query.user.findFirst({where:eq(schema.user.id,m.userId)});
@@ -132,6 +135,12 @@ export function staffManagementRouter(){
           updatedBy:req.actor!.id
         }).onConflictDoNothing();
       }
+      if(isLegacyClinicRole(m.role)&&!isLegacyClinicRole(nextRole)){
+        await tx.execute(sql`INSERT INTO clinic_legacy_role_reconciliation(membership_id,original_role,state,reviewed_by,reviewed_at,resolution)
+          VALUES(${m.id},${m.role},'resolved',${req.actor!.id},now(),${"role:"+nextRole+" — "+reason})
+          ON CONFLICT(membership_id) DO UPDATE SET state='resolved',reviewed_by=EXCLUDED.reviewed_by,reviewed_at=EXCLUDED.reviewed_at,resolution=EXCLUDED.resolution WHERE clinic_legacy_role_reconciliation.state='pending'`);
+      }
+      if(!permitsLegacyClinicFixtures())await tx.update(schema.dentistDraft).set({verificationState:"unverified",updatedAt:new Date(),updatedBy:req.actor!.id}).where(eq(schema.dentistDraft.membershipId,m.id));
       // Unclaimed invites issued by a demoted manager cannot silently survive.
       await tx.update(schema.clinicInvitation).set({status:"revoked",resolutionReason:"Inviter permission revoked",resolvedAt:new Date(),updatedAt:new Date()})
         .where(and(eq(schema.clinicInvitation.clinicId,clinicId),
@@ -144,9 +153,10 @@ export function staffManagementRouter(){
   router.post("/staff/:membershipId/status",work(async(req,res)=>{
     const clinicId=cid(req),ctx=await permission(req,clinicId,"staff.manage",true);
     const m=await memberById(clinicId,String(req.params.membershipId));
-    if(m.role==="owner"||m.userId===req.actor!.id||!mayAssign(ctx.role,m.role,m.role))
+    if(m.role==="owner"||m.userId===req.actor!.id||(!mayAssign(ctx.role,m.role,m.role)&&!(ctx.role==="owner"&&isLegacyClinicRole(m.role))))
       fail(403,"PROTECTED_MEMBERSHIP");
     const action=String(req.body?.action);
+    if(!permitsLegacyClinicFixtures()&&isLegacyClinicRole(m.role)&&action==="reactivate")fail(403,"LEGACY_ROLE_RECONCILIATION_REQUIRED");
     const transitions:Record<string,string[]>={suspend:["active"],reactivate:["suspended"],
       revoke:["active","suspended"]};
     if(!transitions[action]?.includes(m.status))fail(409,"INVALID_STATUS_TRANSITION");
@@ -166,6 +176,7 @@ export function staffManagementRouter(){
           .where(and(eq(schema.clinicInvitation.clinicId,clinicId),
             eq(schema.clinicInvitation.invitedBy,m.userId),eq(schema.clinicInvitation.status,"pending")));
       }
+      if(status==="revoked"&&isLegacyClinicRole(m.role))await tx.execute(sql`INSERT INTO clinic_legacy_role_reconciliation(membership_id,original_role,state,reviewed_by,reviewed_at,resolution) VALUES(${m.id},${m.role},'resolved',${req.actor!.id},now(),${"revoked — "+reason}) ON CONFLICT(membership_id) DO UPDATE SET state='resolved',reviewed_by=EXCLUDED.reviewed_by,reviewed_at=EXCLUDED.reviewed_at,resolution=EXCLUDED.resolution WHERE clinic_legacy_role_reconciliation.state='pending'`);
       await audit(tx,req.actor!.id,clinicId,"staff.membership."+action,m.id);
       await outbox(tx,clinicId,"staff.membership.changed");
     });
@@ -178,7 +189,7 @@ export function staffManagementRouter(){
     const clinicId=cid(req),ctx=await permission(req,clinicId,"staff.manage",true);
     if(ctx.role!=="owner")fail(403,"OWNER_ONLY");
     const m=await memberById(clinicId,String(req.params.membershipId));
-    if(m.role!=="manager"&&m.role!=="owner")fail(409,"CLINICIAN_AFFILIATION_NOT_ELIGIBLE");
+    if(m.role!=="owner"&&!(permitsLegacyClinicFixtures()&&m.role==="manager"))fail(409,"CLINICIAN_AFFILIATION_NOT_ELIGIBLE");
     if(m.role==="owner"&&m.userId!==req.actor!.id)fail(403,"OWNER_PROTECTED");
     if(m.status!=="active")fail(409,"MEMBERSHIP_INACTIVE");
     if(typeof req.body?.enabled!=="boolean")fail(422,"INVALID_CLINICIAN_FLAG");
@@ -205,7 +216,7 @@ export function staffManagementRouter(){
   router.post("/staff/:membershipId/force-logout",work(async(req,res)=>{
     const clinicId=cid(req),ctx=await permission(req,clinicId,"staff.manage",true);
     const m=await memberById(clinicId,String(req.params.membershipId));
-    if(m.role==="owner"||m.userId===req.actor!.id||!mayAssign(ctx.role,m.role,m.role))
+    if(m.role==="owner"||m.userId===req.actor!.id||(!mayAssign(ctx.role,m.role,m.role)&&!(ctx.role==="owner"&&isLegacyClinicRole(m.role))))
       fail(403,"PROTECTED_MEMBERSHIP");
     required(req.body?.reason,5,300,"REASON");
     await db.transaction(async tx=>{

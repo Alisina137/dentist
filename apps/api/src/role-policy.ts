@@ -21,7 +21,7 @@ export async function platformGrants(userId:string){
 export async function verifiedClinicalAffiliation(m:{id:string;clinicId:string;userId:string;role:string;status:string;clinicianEnabled:boolean}){
  if(m.status!=="active"||!(m.role==="dentist"||m.role==="owner"&&m.clinicianEnabled||permitsLegacyClinicFixtures()&&m.role==="manager"&&m.clinicianEnabled))return false;
  if(permitsLegacyClinicFixtures())return true;
- const [row]=await sqlClient`SELECT 1 FROM dentist_drafts WHERE membership_id=${m.id} AND clinic_id=${m.clinicId} AND user_id=${m.userId} AND verification_state='verified'`;
+ const [row]=await sqlClient`SELECT 1 FROM clinic_dentist_drafts WHERE membership_id=${m.id} AND clinic_id=${m.clinicId} AND user_id=${m.userId} AND verification_state='verified'`;
  return Boolean(row);
 }
 export async function currentSession(userId:string,sessionId:string){

@@ -17,7 +17,7 @@ const cid=(req:StaffRequest)=>String(req.params.clinicId);
 const pid=(req:StaffRequest)=>String(req.params.patientId);
 const noStore=(res:Response)=>res.setHeader("Cache-Control","private, no-store");
 const clinician=(ctx:Awaited<ReturnType<typeof scope>>)=>
- ctx.role==="dentist" || (["owner","manager"].includes(ctx.role)&&ctx.membership.clinicianEnabled);
+ ctx.clinicalAuthorized;
 async function access(req:StaffRequest,clinicId:string,write=false){
  const ctx=await scope(req,clinicId);
  if(!clinician(ctx)&&ctx.role!=="assistant")fail(403,"CLINICAL_ROLE_REQUIRED");

@@ -20,8 +20,7 @@ const wrap=(fn:(req:StaffRequest,res:Response)=>Promise<void>)=>
 const cid=(req:StaffRequest)=>String(req.params.clinicId);
 const pid=(req:StaffRequest)=>String(req.params.patientId);
 const noStore=(res:Response)=>res.setHeader("Cache-Control","private, no-store");
-const clinician=(ctx:Context)=>ctx.role==="dentist"||
- (["owner","manager"].includes(ctx.role)&&ctx.membership.clinicianEnabled);
+const clinician=(ctx:Context)=>ctx.clinicalAuthorized;
 function text(v:unknown,max:number,key:string,required=false):string{
  if(v===undefined||v===null||v===""){if(required)fail(422,"REQUIRED_"+key);return "";}
  if(typeof v!=="string"||v.trim().length>max||required&&!v.trim())fail(422,"INVALID_"+key);
