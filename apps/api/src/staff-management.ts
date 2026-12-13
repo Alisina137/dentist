@@ -140,7 +140,7 @@ export function staffManagementRouter(){
           VALUES(${m.id},${m.role},'resolved',${req.actor!.id},now(),${"role:"+nextRole+" — "+reason})
           ON CONFLICT(membership_id) DO UPDATE SET state='resolved',reviewed_by=EXCLUDED.reviewed_by,reviewed_at=EXCLUDED.reviewed_at,resolution=EXCLUDED.resolution WHERE clinic_legacy_role_reconciliation.state='pending'`);
       }
-      if(!permitsLegacyClinicFixtures())await tx.update(schema.dentistDraft).set({verificationState:"unverified",updatedAt:new Date(),updatedBy:req.actor!.id}).where(eq(schema.dentistDraft.membershipId,m.id));
+      if(!permitsLegacyClinicFixtures())await tx.update(schema.dentistDraft).set({verificationState:"unverified",draftVersion:sql`${schema.dentistDraft.draftVersion}+1`,updatedAt:new Date(),updatedBy:req.actor!.id}).where(eq(schema.dentistDraft.membershipId,m.id));
       // Unclaimed invites issued by a demoted manager cannot silently survive.
       await tx.update(schema.clinicInvitation).set({status:"revoked",resolutionReason:"Inviter permission revoked",resolvedAt:new Date(),updatedAt:new Date()})
         .where(and(eq(schema.clinicInvitation.clinicId,clinicId),

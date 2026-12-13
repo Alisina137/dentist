@@ -1,4 +1,5 @@
 import {sqlClient} from "@dandanlink/db";
+import {devEmailVerificationDisabled} from "./email-policy.js";
 import {permitsLegacyClinicFixtures} from "./legacy-clinic-fixture-policy.js";
 
 export const canonicalRoles=["platform_admin","clinic_owner","dentist","receptionist","dental_assistant","patient"] as const;
@@ -26,7 +27,7 @@ export async function verifiedClinicalAffiliation(m:{id:string;clinicId:string;u
 }
 export async function currentSession(userId:string,sessionId:string){
  const [row]=await sqlClient`SELECT 1 FROM auth_sessions s JOIN auth_users u ON u.id=s.user_id
- WHERE s.id=${sessionId} AND s.user_id=${userId} AND s.expires_at>now() AND u.email_verified`;
+ WHERE s.id=${sessionId} AND s.user_id=${userId} AND s.expires_at>now() AND (u.email_verified OR ${devEmailVerificationDisabled})`;
  return Boolean(row);
 }
 export async function patientIdentityAllowed(userId:string){

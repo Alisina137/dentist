@@ -144,7 +144,7 @@ test("Clinic Phase 13: protected role changes, status actions and forced logout 
   'onChecked={setReviewed} onCancel={closeReview}',
   'onConfirm={()=>void confirmReview()} busy={busy}',
   'staffMayManage(space.role,member.role as StaffRole',
-  'const canChangeRole=canChange&&member.status==="active"',
+  'const canChangeRole=canChange&&(member.status==="active"||member.status==="suspended"&&["manager","cashier"].includes(member.role))',
   'setReview(null);setReviewed(false);setReason("")',
   't("sessionImpact")'
  ])assert.ok(team.includes(marker),marker);
