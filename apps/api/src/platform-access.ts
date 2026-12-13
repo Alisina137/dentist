@@ -39,7 +39,7 @@ export function clinicRoleAllowed(role:string,h:Headers){
  return ["owner","dentist","assistant"].includes(role);
 }
 export function routeWorkspace(path:string):Workspace|null{
- const p=path.replace(/^\/v1(?=\/|$)/,"");
+ const p=path.toLowerCase().replace(/^\/v1(?=\/|$)/,"");
  if(/^\/(admin|insights\/platform|support\/admin|listings\/admin|reviews\/admin|portability\/admin)(\/|$)/.test(p))return "admin";
  if(/^\/(team|clinics|clinic|owner-applications|staff-activation|registry|expenses|operations|appointments|clinical|chart|treatments|billing|listings\/clinics|booking\/clinics|insights\/clinics|portability\/clinics|pilot-feedback\/clinics)(\/|$)/.test(p))return "clinic";
  if(/^\/(patients|booking|patient-favorites|reviews\/my)(\/|$)/.test(p))return "patient";

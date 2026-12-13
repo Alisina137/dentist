@@ -177,6 +177,15 @@ try{
  ok(await call(teamPath,"GET",undefined,"",clinicWebOrigin,recToken),403);
  ok(await call(teamPath,"GET",undefined,"","",staffBearer,"clinic-mobile"),200);
  ok(await call("/v1/team/context","GET",undefined,"","",staffBearer,"patient-mobile"),403);
+ const patient=await signup("phase43-patient");
+ const onboard={preferredName:"Synthetic patient",city:"Kabul",termsAccepted:true,privacyAcknowledged:true,adultAttested:true,termsVersion:"patient-terms-2026-11-14-v1",privacyVersion:"patient-privacy-2026-11-14-v1"};
+ ok(await call("/v1/patients/onboard","POST",onboard,patient.cookie,patientOrigin),201);
+ assert.equal(ok(await web("/v1/patients/me",patient,patientOrigin),200).registered,true);
+ assert.equal(ok(await mobile("/v1/patients/me",patient,"patient-mobile"),200).registered,true);
+ ok(await mobile("/v1/patients/me",patient,"clinic-mobile"),403);
+ ok(await web("/v1/patients/me",patient,clinicWebOrigin),403);
+ ok(await call("/v1/ADMIN/plans","GET",undefined,"",adminOrigin,admin.bearer),403);
+ ok(await call("/v1/TEAM/context","GET",undefined,"","",recToken,"clinic-mobile"),403);
  console.log("PH43 platform access suite passed: admin/receptionist web only, owner/dentist/assistant web and mobile, cross-workspace denial and first-login restrictions");
  console.log("PH42 first-login exchange passed: reserved alias, wrong credentials, atomic activation, replay denial, permanent login, tenant and clinical authorization");
  console.log("PH41 staff provisioning HTTP suite passed: owner MFA, hashed temporary credentials, suspended membership, rotation, revocation and bypass denial");

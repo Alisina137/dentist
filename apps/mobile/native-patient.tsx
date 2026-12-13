@@ -224,7 +224,7 @@ async function publicGet<T>(path:string):Promise<T>{
  const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),10000);
  try{
   const response=await fetch(API+path,{signal:controller.signal,
-   headers:nativeApiHeaders(API)});
+   headers:nativeApiHeaders(API,"patient-mobile")});
   return nativeJsonResponse<T>(response);
  }finally{clearTimeout(timer)}
 }
