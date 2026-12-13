@@ -1,4 +1,5 @@
 import {sqlClient} from "@dandanlink/db";
+import {isProvisionedStaff} from "./staff-identity.js";
 import {devEmailVerificationDisabled} from "./email-policy.js";
 import {permitsLegacyClinicFixtures} from "./legacy-clinic-fixture-policy.js";
 
@@ -32,7 +33,7 @@ export async function currentSession(userId:string,sessionId:string){
 }
 export async function patientIdentityAllowed(userId:string){
  if(permitsLegacyClinicFixtures())return true;
- const g=await platformGrants(userId);return !g.admin&&!g.support;
+ const g=await platformGrants(userId);return !g.admin&&!g.support&&!await isProvisionedStaff(userId);
 }
 
 export function canPerformCashierDuties(role:string){return role==="receptionist"&&!permitsLegacyClinicFixtures()||role==="cashier"&&permitsLegacyClinicFixtures()}

@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import {isStaffAlias,isProvisionedStaff} from "./staff-identity.js";
 import { eq } from "drizzle-orm";
 import { db, schema, sqlClient } from "@dandanlink/db";
 import { devEmailVerificationDisabled, permitsUnverifiedEmail } from "./email-policy.js";
@@ -11,7 +12,7 @@ if (process.env.ALLOW_ADMIN_BOOTSTRAP !== "true" || !email ||
 }
 try {
   const record = await db.query.user.findFirst({ where: eq(schema.user.email, email) });
-  if (!record || !permitsUnverifiedEmail(record.emailVerified)) {
+  if (!record || isStaffAlias(record.email) || await isProvisionedStaff(record.id) || !permitsUnverifiedEmail(record.emailVerified)) {
     throw new Error("Only an existing, verified account can be granted admin membership (unless explicit development-only email bypass is enabled)");
   }
   await db.transaction(async tx => {

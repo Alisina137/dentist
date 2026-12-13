@@ -1,4 +1,6 @@
 import { betterAuth } from "better-auth";
+import {createAuthMiddleware,APIError,getSessionFromCtx} from "better-auth/api";
+import {isStaffAlias,staffLoginAllowed,isProvisionedStaff} from "./staff-identity.js";
 import { drizzleAdapter } from "@better-auth/drizzle-adapter";
 import { twoFactor, bearer } from "better-auth/plugins";
 import { db, schema } from "@dandanlink/db";
@@ -41,6 +43,18 @@ export const auth = betterAuth({
       calendar: { type: "string", defaultValue: "solar_hijri", input: false }
     }
   },
+  hooks:{before:createAuthMiddleware(async ctx=>{
+    const email=typeof ctx.body?.email==="string"?ctx.body.email.trim().toLowerCase():"";
+    if(isStaffAlias(email)||isStaffAlias(ctx.body?.newEmail)){
+      if(ctx.path!=="/sign-in/email")throw new APIError("FORBIDDEN",{message:"Reserved staff login namespace"});
+      const origin=ctx.headers?.get("origin");
+      if(origin&&origin!==clinic||!await staffLoginAllowed(email))throw new APIError("UNAUTHORIZED",{message:"Invalid credentials"});
+    }
+    if(["/change-email","/delete-user","/update-user"].includes(ctx.path)){
+      const session=await getSessionFromCtx(ctx);
+      if(session?.user&&await isProvisionedStaff(session.user.id))throw new APIError("FORBIDDEN",{message:"Managed staff identity"});
+    }
+  })},
   rateLimit: {
     enabled: true, window: 60, max: process.env.NODE_ENV === "test" ? 1000 : 30,
     customRules: {

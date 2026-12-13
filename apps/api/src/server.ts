@@ -1,4 +1,5 @@
 import {platformGrants} from "./role-policy.js";
+import {staffActivationRouter} from "./staff-activation.js";
 import express, { type NextFunction, type Request, type Response } from "express";
 import cors from "cors";
 import helmet from "helmet";
@@ -104,6 +105,7 @@ app.use("/v1/expenses", express.json({limit:"1.6mb"}), expenseRouter());
 app.use("/v1/listings",express.json({limit:"2.4mb"}),listingRouter());
 app.use("/v1/owner-applications", express.json({limit:"2.8mb"}), ownerApplicationRouter());
 app.use(express.json({ limit: "16kb" }));
+app.use("/v1/staff-activation",staffActivationRouter());
 app.use("/v1/discovery", discoveryRouter());
 app.use("/v1/patients", patientAccountRouter());
 app.use("/v1/booking", patientBookingRouter());

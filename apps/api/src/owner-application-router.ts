@@ -3,6 +3,7 @@ import {Router,type Request,type Response,type NextFunction} from "express";
 import {fromNodeHeaders} from "better-auth/node";
 import {sqlClient} from "@dandanlink/db";
 import {auth} from "./auth.js";
+import {isStaffAlias,isProvisionedStaff} from "./staff-identity.js";
 import {activateOwner,availableOwnerPlans,ownerActivationView,ActivationFault} from "./owner-activation.js";
 
 type R=Request&{applicantId?:string;applicantSessionId?:string};
@@ -81,7 +82,7 @@ export function ownerApplicationRouter(){
   void (async()=>{
    const session=await auth.api.getSession({headers:fromNodeHeaders(req.headers)});
    if(!session?.user||!session.session)fail(401,"AUTH_REQUIRED");
-   if(session.user.emailVerified!==true)fail(403,"EMAIL_VERIFICATION_REQUIRED");
+   if(session.user.emailVerified!==true||isStaffAlias(session.user.email)||await isProvisionedStaff(session.user.id))fail(403,"EMAIL_VERIFICATION_REQUIRED");
    const [actor]=await sqlClient`SELECT u.id,u.email_verified,EXISTS(SELECT 1 FROM platform_admins a WHERE a.user_id=u.id AND a.revoked_at IS NULL) AS admin,EXISTS(SELECT 1 FROM platform_support_agents a WHERE a.user_id=u.id AND a.revoked_at IS NULL) AS support FROM auth_users u WHERE u.id=${session.user.id}`;
    if(!actor||!actor.email_verified)fail(403,"EMAIL_VERIFICATION_REQUIRED");
    if(actor.admin||actor.support)fail(403,"WORKSPACE_DENIED");
