@@ -15,7 +15,7 @@ test("Stage J: clinic notification metadata remains owner/manager only at both s
   'WHERE b.clinic_id=${clinic} ORDER BY n.created_at DESC LIMIT 100',
   'res.json({deliveries:rows,emailConfigured:mailConfigured(),smsConfigured:false,pushConfigured:false})',
   'staff.get("/record-links",route(async(req:StaffRequest,res)=>{',
-  'if(ctx.role==="dentist"&&!ctx.membership.clinicianEnabled)',
+  'if(ctx.role==="dentist"&&!(permitsLegacyClinicFixtures()?ctx.membership.clinicianEnabled:ctx.clinicalAuthorized))',
   'fail(403,"LINK_APPROVAL_DENIED")'
  ])assert.ok(booking.includes(part),part);
  assert.ok(clinic.includes('ownerManagerOnly>'));
