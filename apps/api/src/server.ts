@@ -9,6 +9,7 @@ import { hasAdminAccess, normalizePreference } from "@dandanlink/domain";
 import { auth } from "./auth.js";
 import { devEmailVerificationDisabled, permitsUnverifiedEmail } from "./email-policy.js";
 import { phase02Router } from "./phase02.js";
+import { ownerApplicationRouter } from "./owner-application-router.js";
 import { phase03Router } from "./phase03.js";
 import { patientRegistryRouter } from "./patient-registry.js";
 import { operationsRouter } from "./operations-router.js";
@@ -99,6 +100,7 @@ app.use("/v1/registry", express.json({limit:"1.5mb"}), patientRegistryRouter());
 app.use("/v1/expenses", express.json({limit:"1.6mb"}), expenseRouter());
 // PH12 private credential/photo evidence is bounded independently of routine 16 KB API requests.
 app.use("/v1/listings",express.json({limit:"2.4mb"}),listingRouter());
+app.use("/v1/owner-applications", express.json({limit:"2.8mb"}), ownerApplicationRouter());
 app.use(express.json({ limit: "16kb" }));
 app.use("/v1/discovery", discoveryRouter());
 app.use("/v1/patients", patientAccountRouter());

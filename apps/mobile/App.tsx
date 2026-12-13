@@ -1,3 +1,5 @@
+import {NativeOwnerApplication} from "./native-owner-application";
+import {ownerText} from "./owner-application-model";
 import React,{useCallback,useEffect,useRef,useState} from "react";
 import {Alert,BackHandler} from "react-native";
 import {NativeAuthProvider,useNativeAuth,type NativeAccount} from "./native-auth";
@@ -33,7 +35,7 @@ declare const process:{readonly env:{
 type Language="fa-AF"|"ps-AF"|"en";
 type Calendar="solar_hijri"|"gregorian";
 type Tab="home"|"explore"|"appointments"|"saved"|"account";
-type AccountSection="overview"|"profile"|"family"|"notifications"|"reviews"|"settings"|"records"|"security"|"support";
+type AccountSection="ownership"|"overview"|"profile"|"family"|"notifications"|"reviews"|"settings"|"records"|"security"|"support";
 type Route={kind:"clinic";clinicId:string;fromBookingId?:string}|{kind:"dentist";clinicId:string;dentistId:string}|
  {kind:"appointment";bookingId:string}|
  {kind:"booking";clinicId:string;dentistId?:string;booking?:Booking;fromDentistId?:string;returnTab?:Tab};
@@ -1195,6 +1197,7 @@ function AccountHub({ui,account,onSection,onAppointments,onExplore}:{
      <CTA label={t.signIn} onPress={()=>onSection("profile")}/></View>}
    </CardShell>
   </View>
+  {account&&<CTA label={ownerText[ui.locale].title} onPress={()=>onSection("ownership")}/>}
   {registered&&<>
    <View style={s.quickActions}>
     <CTA label={t.appointments} onPress={onAppointments}/>
@@ -1482,7 +1485,8 @@ function PatientApp({onChangeWorkspace}:{onChangeWorkspace:()=>void}){
      </Pressable>}
      {accountSection==="overview"?<AccountHub ui={ui} account={native.account}
       onSection={setAccountSection} onAppointments={()=>select("appointments")} onExplore={()=>select("explore")}/>:
-      accountSection==="reviews"?<NativeReviews locale={locale}/>:
+      accountSection==="ownership"?(native.account?<NativeOwnerApplication locale={locale} request={native.request}/>:<CTA label={ownerText[locale].login} onPress={()=>setAccountSection("profile")}/>):
+       accountSection==="reviews"?<NativeReviews locale={locale}/>:
       accountSection==="family"?<NativeFamilyManager locale={locale}/>:
       accountSection==="records"?<NativeReleasedRecords locale={locale} calendar={calendar}/>:
       accountSection==="support"?<NativePatientSupport locale={locale}/>:

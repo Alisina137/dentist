@@ -1,3 +1,4 @@
+import {NativeOwnerApplication} from "./native-owner-application";
 import React,{useCallback,useEffect,useRef,useState} from "react";
 import {ActivityIndicator,Alert,AppState,Linking,Pressable,ScrollView,StatusBar,StyleSheet,
  Text,TextInput,View,useWindowDimensions} from "react-native";
@@ -748,70 +749,7 @@ export function NativeClinicApp({onChangeWorkspace}:{onChangeWorkspace:()=>void}
         {c.clinicName}</Text></Pressable>)}
      </ScrollView>
     </Card>}
-    {tab==="onboard"&&(!active||creatingNew)?<View style={{gap:14}}>
-     <View style={st.formHeader}>
-      <SectionTitle text={t.noClinic} hint={t.formHelp}/>
-      <View style={st.stepBar}>{steps.map((label,index)=>
-       <View key={label} style={[st.stepPill,index===stage&&st.stepPillActive]}>
-        <Text style={[st.stepPillText,index===stage&&st.stepPillTextActive]}>
-         {index+1}. {label}</Text>
-       </View>)}</View>
-     </View>
-     <Card>
-      <SectionTitle text={steps[stage]}/>
-      {stage===0&&<View style={{gap:14}}>
-       <Input label={t.legalName} value={draft.legalName} onChange={v=>update("legalName",v)}/>
-       <Input label={t.displayName} value={draft.displayName} onChange={v=>update("displayName",v)}/>
-       <Text style={st.fieldLabel}>{t.clinicType} *</Text>
-       <SwitchChips value={draft.clinicType} items={[
-        {value:"solo",label:t.solo},{value:"office",label:t.office},
-        {value:"specialty",label:t.specialty}]}
-        onChange={v=>update("clinicType",v)}/>
-       <Input label={t.province} value={draft.province} onChange={v=>update("province",v)}/>
-       <Input label={t.city} value={draft.city} onChange={v=>update("city",v)}/>
-       <Input label={t.district} value={draft.district} onChange={v=>update("district",v)} required={false}/>
-       <Input label={t.address} value={draft.address} onChange={v=>update("address",v)}/>
-       <Input label={t.phone} value={draft.phone} onChange={v=>update("phone",v)} keyboardType="phone-pad"/>
-       <Input label={t.email} value={draft.email} onChange={v=>update("email",v)} keyboardType="email-address"/>
-       <Input label={t.licenseNumber} value={draft.licenseNumber} onChange={v=>update("licenseNumber",v)} required={false}/>
-       <Input label={t.plannedDentistCount} value={draft.plannedDentistCount}
-        onChange={v=>update("plannedDentistCount",v)} keyboardType="numeric"/>
-       <Text style={st.noteText}>{t.expectedNote}</Text>
-      </View>}
-      {stage===1&&<View style={{gap:11}}>
-       <Text style={st.body}>{t.planSummary}</Text>
-       {!plans.length?<Text style={st.error}>{t.noPlans}</Text>:plans.map(plan=>
-        <Pressable key={plan.id} onPress={()=>setPlanId(plan.id)}
-         accessibilityRole="button" accessibilityState={{selected:planId===plan.id}}
-         style={[st.planCard,planId===plan.id&&st.planCardActive]}>
-         <View style={st.planTop}><Text style={st.planName}>{plan.label}</Text>
-          {planId===plan.id&&<PatientIcon name="check" size={22} color="#147c7a"/>}</View>
-         <Text style={st.planPrice}>{plan.priceAfn.toLocaleString("en")} {t.price} / {plan.billingPeriod==="monthly"?t.monthly:t.annual}</Text>
-         <Text style={st.caption}>{t.staffLimit}: {plan.staffLimit} · {t.branches}: {plan.branchLimit} · {t.trial}: {plan.trialDays}</Text>
-        </Pressable>)}
-      </View>}
-      {stage===2&&<View style={{gap:13}}>
-       {([[t.legalName,draft.legalName],[t.displayName,draft.displayName],
-         [t.city,draft.city],[t.province,draft.province],
-         [t.address,draft.address],[t.phone,draft.phone],
-         [t.plannedDentistCount,draft.plannedDentistCount],
-         [t.plan,plans.find(x=>x.id===planId)?.label||"—"]] as const).map(([label,value])=>
-        <View key={label} style={st.reviewRow}><Text style={st.caption}>{label}</Text>
-         <Text style={st.reviewValue}>{value}</Text></View>)}
-       <View style={st.warn}><PatientIcon name="shield" color="#935e24" size={20}/>
-        <Text style={st.warnText}>{t.reviewNotice}</Text></View>
-      </View>}
-      <View style={st.formActions}>
-       {stage>0&&<Action text={t.back} onPress={()=>setStage(x=>x-1)} secondary/>}
-       {stage<2?<Action text={t.next} onPress={()=>{
-        if(stage===0&&clinicDraftErrors(draft).length){setError(t.detailsInvalid);return}
-        if(stage===1&&!plans.some(x=>x.id===planId)){setError(t.planUnavailable);return}
-        setError("");setStage(x=>x+1);
-       }}/>:<Action text={busy?t.checking:t.save} disabled={busy}
-        onPress={()=>{void saveClinic()}} icon="check"/>}
-      </View>
-     </Card>
-    </View>:tab==="onboard"&&active?.role==="owner"&&token?
+    {tab==="onboard"&&(!active||creatingNew)?<NativeOwnerApplication locale={locale} request={phase20Request}/>:tab==="onboard"&&active?.role==="owner"&&token?
     <View style={{gap:14}}>
      <NativeClinicPhase20 key={active.clinicId} clinicId={active.clinicId}
       locale={locale} token={token} api={API} request={phase20Request}

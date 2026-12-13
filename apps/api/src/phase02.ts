@@ -6,6 +6,7 @@ import { fromNodeHeaders } from "better-auth/node";
 import { db, schema } from "@dandanlink/db";
 import { auth } from "./auth.js";
 import { permitsUnverifiedEmail } from "./email-policy.js";
+import { permitsLegacyClinicFixtures } from "./legacy-clinic-fixture-policy.js";
 
 type Actor = { id: string; admin: boolean };
 type R = Request & { actor?: Actor };
@@ -133,6 +134,7 @@ export function phase02Router() {
   }));
   api.post("/clinics",job(async(req,res)=>{
     owner(req);
+    if(!permitsLegacyClinicFixtures())fail(409,"OWNERSHIP_APPLICATION_REQUIRED");
     const values=clinicBody(req.body);
     const plan=await selectedPlan(req.body.selectedPlanId);
     const id=randomUUID();

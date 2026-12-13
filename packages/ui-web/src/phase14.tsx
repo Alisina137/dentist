@@ -2,6 +2,7 @@
 import React,{useEffect,useMemo,useState,type FormEvent,type ReactNode} from "react";
 import {authClient,InlineAlert,LocaleControls,usePreferences} from "./index";
 import {CareIcon} from "./care-icons";
+import {OwnerApplicationLink} from "./owner-application";
 
 const API=process.env.NEXT_PUBLIC_API_URL||"http://localhost:4000";
 type Lang="en"|"fa-AF"|"ps-AF";
@@ -635,6 +636,7 @@ function Onboard({me}:{me:Account}){
  return <main className="p14-onboarding p14-page">
   <div className="p14-step-header"><span className="p14-eyebrow">{t("accountFree")}</span>
    <h1>{t("onbHeading")}</h1><p>{t("onbSub")}</p></div>
+  <OwnerApplicationLink/>
   <div className="p14-setup-grid">
    <form onSubmit={submit} className="p14-surface p14-form">
     <div className="p14-setup-section"><h2>{t("basicInfo")}</h2>
@@ -722,7 +724,7 @@ function AccountHomeContent({me,t,displayDate}:{me:Account;t:(k:string)=>string;
   <section className="p14-welcome"><div><span className="p14-eyebrow">
    {t("verifiedAccount")} ✓</span>
    <h2>{t("welcome")}</h2><p>{t("welcomeSub")}</p>
-   <a className="btn btn-primary" href="/account/profile">{t("editProfile")} →</a>
+   <a className="btn btn-primary" href="/account/profile">{t("editProfile")} →</a> <OwnerApplicationLink/>
    </div><div className="p14-welcome-symbol" aria-hidden="true"><CareIcon name="heart" size={82}/></div>
   </section>
   <div className="p14-stats">

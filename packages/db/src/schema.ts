@@ -969,3 +969,9 @@ export const clinicLegacyRoleReconciliation = pgTable("clinic_legacy_role_reconc
  state:text("state").notNull().default("pending"), reviewedBy:text("reviewed_by").references(()=>user.id),
  reviewedAt:timestamp("reviewed_at",{withTimezone:true}), resolution:text("resolution")
 });
+
+/** PH37 evidence bytes are never included in public or applicant metadata. */
+export const clinicOwnerEvidencePayload=pgTable("clinic_owner_evidence_payloads",{
+ evidenceId:text("evidence_id").primaryKey().references(()=>clinicOwnerApplicationEvidence.id),
+ contentBase64:text("content_base64").notNull()
+});
