@@ -12,7 +12,7 @@ type Monitor={metrics:{key:string;value:number;severity:string;description:strin
 const API=process.env.NEXT_PUBLIC_API_URL||"http://localhost:4000";
 const translations:Record<string,Record<string,string>>={
  en:{title:"Operations center",subtitle:"Search the platform, review notifications and inspect live operating signals.",
- search:"Global search",notices:"Notifications",monitoring:"Platform monitoring",
+ search:"Global search",notices:"Notifications",monitoring:"Platform monitoring",ownershipNotice:"Clinic ownership applications awaiting review",ownershipNoticeDescription:"Independently review the application and license evidence.",ownershipEvent:"Ownership review recorded",ownershipEventDescription:"An administrator recorded an ownership application decision.",
  placeholder:"Search clinic, dentist, listing, payment or support reference…",searchHint:"Enter at least two characters.",
  category:"Category",all:"All",clinics:"Clinics",dentists:"Dentists",listings:"Listings",
  invoices:"Subscription payments",support:"Support",results:"Search results",none:"No matches found.",
@@ -31,7 +31,7 @@ const translations:Record<string,Record<string,string>>={
  triageOverdue:"Support triage overdue",firstReplyOverdue:"Support first reply overdue",
  auditFailures:"Unsuccessful audit actions (24h)",privacy:"Private, admin-only workspace"},
  "fa-AF":{title:"مرکز عملیات",subtitle:"جستجوی پلتفرم، اعلان‌ها و بررسی وضعیت خدمات.",
- search:"جستجوی سراسری",notices:"اعلان‌ها",monitoring:"نظارت پلتفرم",
+ search:"جستجوی سراسری",notices:"اعلان‌ها",monitoring:"نظارت پلتفرم",ownershipNotice:"درخواست‌های مالکیت در انتظار بررسی",ownershipNoticeDescription:"درخواست و اسناد جواز را مستقل بررسی کنید.",ownershipEvent:"تصمیم مالکیت ثبت شد",ownershipEventDescription:"مدیر تصمیم بررسی مالکیت را ثبت کرد.",
  placeholder:"جستجوی کلینیک، داکتر، آگهی، پرداخت یا درخواست پشتیبانی…",searchHint:"حداقل دو حرف وارد کنید.",
  category:"بخش",all:"همه",clinics:"کلینیک‌ها",dentists:"داکتران",listings:"آگهی‌ها",
  invoices:"پرداخت اشتراک",support:"پشتیبانی",results:"نتایج جستجو",none:"موردی پیدا نشد.",
@@ -50,7 +50,7 @@ const translations:Record<string,Record<string,string>>={
  triageOverdue:"تأخیر بررسی پشتیبانی",firstReplyOverdue:"تأخیر پاسخ اول پشتیبانی",
  auditFailures:"فعالیت‌های ناموفق ۲۴ ساعت",privacy:"محیط خصوصی مدیریت"},
  "ps-AF":{title:"د عملیاتو مرکز",subtitle:"د پلاتفورم لټون، خبرتیاوې او د سیستم حالت وګورئ.",
- search:"عمومي لټون",notices:"خبرتیاوې",monitoring:"د پلاتفورم څارنه",
+ search:"عمومي لټون",notices:"خبرتیاوې",monitoring:"د پلاتفورم څارنه",ownershipNotice:"د مالکیت غوښتنې کتنې ته منتظرې دي",ownershipNoticeDescription:"غوښتنه او د جواز اسناد په خپلواکه توګه وڅېړئ.",ownershipEvent:"د مالکیت پریکړه ثبت شوه",ownershipEventDescription:"مدیر د مالکیت غوښتنې پریکړه ثبت کړه.",
  placeholder:"کلینیک، ډاکټر، اعلان، تادیه یا د ملاتړ مرجع ولټوئ…",searchHint:"لږترلږه دوه توري ولیکئ.",
  category:"برخه",all:"ټول",clinics:"کلینیکونه",dentists:"ډاکټران",listings:"اعلانونه",
  invoices:"د ګډون تادیات",support:"ملاتړ",results:"د لټون پایلې",none:"هیڅ مورد نه شته.",
@@ -217,7 +217,7 @@ export function AdminCommandCenter({initialTab="search",onClose,compact=false}:{
     <div className="adm-e-notice-list">{notices.map(item=><article className={"adm-e-notice is-"+item.severity+
      (item.read?" is-read":"")} key={item.key}>
      <span className="adm-e-notice-dot" aria-hidden="true"/>
-     <div className="adm-e-notice-content"><strong>{item.title}</strong><p>{item.description}</p>
+     <div className="adm-e-notice-content"><strong>{item.kind==="ownership"?t("ownershipNotice"):item.kind==="owner_application"?t("ownershipEvent"):item.title}</strong><p>{item.kind==="ownership"?t("ownershipNoticeDescription"):item.kind==="owner_application"?t("ownershipEventDescription"):item.description}</p>
       <small>{new Intl.DateTimeFormat(lang,{timeZone:"Asia/Kabul",dateStyle:"short",timeStyle:"short"})
        .format(new Date(item.occurredAt))} · {t(item.severity)} {item.count>1?"· "+fmt(item.count):""}</small>
       <div><a href={item.href} onClick={close}>{t("details")} ↗</a>

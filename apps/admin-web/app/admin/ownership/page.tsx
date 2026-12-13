@@ -77,7 +77,7 @@ export default function OwnershipReview(){
    <section className="own-panel" aria-busy={detailLoading||busy}>
     {notice&&<p role="status" className="own-success">{notice}</p>}
     {error&&<p role="alert" className="own-error">{error==="conflict"?t.conflict:t.error}</p>}
-    {detailLoading?<p role="status">{t.loading}</p>:!a?<p>{t.select}</p>:<>
+    {detailLoading?<p role="status">{t.loading}</p>:!detail||!a?<p>{t.select}</p>:<>
      <div className="own-actions"><h2>{a.details.displayName}</h2><button type="button" className="btn btn-secondary" disabled={busy} onClick={()=>{setSelected("");setNotice("")}}>{t.cancel}</button></div>
      <p className="own-status">{status(a.state)} · {t.submittedDate}: {date(a.submittedAt)}</p>
      <h3>{t.applicant}</h3><p dir="auto">{a.applicantName} · <bdi>{a.applicantEmail}</bdi></p><p>{a.applicantVerified?t.verified:t.unverified}</p>

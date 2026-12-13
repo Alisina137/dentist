@@ -14,7 +14,7 @@ type Item={key:string;href:string;group:Group;icon:CareIconName};
 const NAV:Item[]=[
  {key:"dashboard",href:"/admin",group:"overview",icon:"layout-dashboard"},
  {key:"clinics",href:"/admin/clinics",group:"verification",icon:"hospital"},
- {key:"ownership",href:"/admin/ownership",group:"verification",icon:"badge-check"},
+ {key:"ownership",href:"/admin/ownership",group:"verification",icon:"clipboard"},
  {key:"dentists",href:"/admin/dentists",group:"verification",icon:"badge-check"},
  {key:"listings",href:"/admin/listings",group:"verification",icon:"images"},
  {key:"reviews",href:"/admin/reviews",group:"verification",icon:"message-square-star"},

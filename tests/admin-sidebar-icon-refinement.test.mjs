@@ -8,10 +8,10 @@ test("Admin navigation uses a distinct modern SVG icon for every sidebar tab",()
  const symbols=read("packages/ui-web/src/care-icons.tsx");
  const items=Array.from(source.matchAll(/\{key:"([^"]+)",href:"([^"]+)",group:"([^"]+)",icon:"([^"]+)"\}/g),
   m=>({key:m[1],href:m[2],group:m[3],icon:m[4]}));
- assert.equal(items.length,12,"Each existing platform sidebar tab remains present");
- assert.equal(new Set(items.map(x=>x.icon)).size,12,"Every tab has its own recognizable icon");
+ assert.equal(items.length,13,"Each existing platform sidebar tab remains present");
+ assert.equal(new Set(items.map(x=>x.icon)).size,13,"Every tab has its own recognizable icon");
  const expected={
-  dashboard:"layout-dashboard",clinics:"hospital",dentists:"badge-check",
+  dashboard:"layout-dashboard",clinics:"hospital",ownership:"clipboard",dentists:"badge-check",
   listings:"images",reviews:"message-square-star",subscriptions:"credit-card",
   plans:"package",support:"life-buoy",analytics:"chart-columns",
   security:"shield-check",settings:"sliders-horizontal",pilot:"rocket"

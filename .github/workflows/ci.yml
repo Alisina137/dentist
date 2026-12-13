@@ -115,4 +115,5 @@ jobs:
           # Phase34 four-workspace source/CI audit; cannot certify human signoffs.
           node scripts/phase34-release-candidate.mjs --ci
           pnpm exec tsx tests/clinic-phase-37-http-integration.mts || { grep 'PH37 unexpected error' /tmp/dandanlink-api.log | tail -n 10 || true; exit 1; }
+          pnpm exec tsx tests/clinic-phase-38-http-integration.mts || { grep 'PH38 unexpected error' /tmp/dandanlink-api.log | tail -n 10 || true; exit 1; }
           node tests/dev-no-email-integration.mjs
