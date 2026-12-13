@@ -1,4 +1,4 @@
-import {requireAssignedPatient,requireAssistantTask,assistantTaskIds} from "./resource-access.js";
+import {requireAssignedPatient,requireAssistantTask,assistantTaskIds,requireAssistantPatient} from "./resource-access.js";
 import {permitsLegacyClinicFixtures} from "./legacy-clinic-fixture-policy.js";
 import { Router, type Request, type Response, type NextFunction } from "express";
 import { createHash, randomUUID } from "node:crypto";
@@ -193,7 +193,7 @@ export function clinicalRouter(){
    AND (${ctx.role==="assistant"} AND e.created_by=${req.actor!.id} AND e.status='draft'
      OR ${ctx.role!=="assistant"} AND e.provider_membership_id=${ctx.membership.id})
    ORDER BY e.created_at DESC LIMIT 100`;
-  if(strictAssistant&&!rows.length)fail(403,"ASSISTANT_TASK_REQUIRED");
+  await requireAssistantPatient(ctx,pid(req));
   noStore(res);res.json({patient:{id:patient.id,patientNumber:patient.patientNumber,
    preferredName:patient.preferredName,familyName:patient.familyName},encounters:rows});
  }));
@@ -322,6 +322,7 @@ export function clinicalRouter(){
   const ctx=await access(req,cid(req));const p=await getPatient(cid(req),pid(req));
   if(clinician(ctx))await requireAssignedPatient(ctx,pid(req));
   const taskIds=await assistantTaskIds(ctx),strictAssistant=ctx.role==="assistant"&&!permitsLegacyClinicFixtures();
+  await requireAssistantPatient(ctx,pid(req));
   const kind=req.query.kind?String(req.query.kind):"all";
   if(!["all","xray","photo","consent","other"].includes(kind))fail(422,"INVALID_FILE_KIND");
   const rows=await sqlClient`SELECT f.id,f.title,f.kind,f.file_name,f.mime,f.size_bytes,f.notes,

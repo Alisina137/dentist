@@ -1,3 +1,4 @@
+import {NativeAssistantAssignments} from "./native-assistant-assignments";
 import React,{useCallback,useEffect,useRef,useState} from "react";
 import {ActivityIndicator,Alert,AppState,Modal,Pressable,ScrollView,StyleSheet,Text,TextInput,View} from "react-native";
 import {PatientIcon,type PatientIconName} from "./patient-icons";
@@ -665,6 +666,7 @@ export function NativeClinicPhase22({clinic,locale,request,onOpenWeb}:Props){
      <View key={label} style={s.infoRow}><Text style={s.infoLabel}>{label}</Text>
       <Text style={s.infoValue}>{value}</Text></View>)}
    <Text style={s.caption}>{words.warning}</Text>
+   {(clinic.role==="owner"||clinic.role==="dentist"&&selected.providerMembershipId===clinic.membershipId)&&<NativeAssistantAssignments key={selected.id} clinicId={clinic.clinicId} appointmentId={selected.id} locale={locale} request={request}/> }
    {actions.length>0&&editing==="none"&&<View style={s.options}>
     {actions.map(action=><Button key={action} disabled={busy}
      kind={action==="cancelled"?"danger":"soft"}

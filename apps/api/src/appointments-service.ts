@@ -391,9 +391,13 @@ export async function enriched(rows:Appointment[],ctx:ActorContext){
 }
 export async function dayQueue(ctx:ActorContext,cid:string,day:string){
  const {from,to}=isoDayWindow(day);
+ const restrict=ctx.role==="assistant"&&!permitsLegacyClinicFixtures(),ids=restrict?await assistantTaskIds(ctx):[];
+ if(restrict&&!ids.length)return [];
  const rows=await db.select().from(schema.clinicAppointment).where(and(
   eq(schema.clinicAppointment.clinicId,cid),
   gte(schema.clinicAppointment.startAt,from),lt(schema.clinicAppointment.startAt,to),
+  ...(restrict?[inArray(schema.clinicAppointment.id,ids)]:[]),
+  ...(ctx.role==="dentist"?[eq(schema.clinicAppointment.providerMembershipId,ctx.membership.id)]:[]),
   inArray(schema.clinicAppointment.status,["confirmed","arrived","in_treatment","completed","no_show"])
  )).orderBy(asc(schema.clinicAppointment.startAt));
  return enriched(rows,ctx);
@@ -404,8 +408,11 @@ export async function calendar(ctx:ActorContext,cid:string,raw:any){
  if(span<0||span>34)fail(422,"CALENDAR_RANGE_LIMIT");
  const bounds={from:new Date(localToUtc(from,0)),
   to:new Date(localToUtc(shiftDay(to,1),0))};
+ const restrict=ctx.role==="assistant"&&!permitsLegacyClinicFixtures(),ids=restrict?await assistantTaskIds(ctx):[];
  const rows=await db.select().from(schema.clinicAppointment).where(and(
   eq(schema.clinicAppointment.clinicId,cid),
+  ...(restrict?[ids.length?inArray(schema.clinicAppointment.id,ids):sql`false`]:[]),
+  ...(ctx.role==="dentist"?[eq(schema.clinicAppointment.providerMembershipId,ctx.membership.id)]:[]),
   gte(schema.clinicAppointment.startAt,bounds.from),
   lt(schema.clinicAppointment.startAt,bounds.to)
  )).orderBy(asc(schema.clinicAppointment.startAt)).limit(1500);

@@ -1,4 +1,4 @@
-import {assistantTaskIds} from "./resource-access.js";
+import {assistantTaskIds,requireAssistantTask} from "./resource-access.js";
 import {permitsLegacyClinicFixtures} from "./legacy-clinic-fixture-policy.js";
 import { Router,type Request,type Response,type NextFunction } from "express";
 import { randomUUID,createHash } from "node:crypto";
@@ -72,7 +72,7 @@ async function access(req:StaffRequest,write=false):Promise<{ctx:Context;patient
  // A dentist must have an assigned clinic appointment or an encounter for this patient;
  // an assistant must be the author of an unsigned encounter draft.
  const taskIds=await assistantTaskIds(ctx),strictAssistant=ctx.role==="assistant"&&!permitsLegacyClinicFixtures();
- const links=await sqlClient`SELECT e.id,e.status,e.reason,e.created_at,e.provider_membership_id,
+ const links=await sqlClient`SELECT e.id,e.status,e.reason,e.created_at,e.provider_membership_id,e.appointment_id,
   e.created_by,a.status AS appointment_status
   FROM clinic_encounters e LEFT JOIN clinic_appointments a ON a.id=e.appointment_id
   WHERE e.clinic_id=${cid(req)} AND e.patient_id=${pid(req)}
@@ -207,6 +207,7 @@ export function chartRouter(){
  patients.post("/observations",wrap(async(req,res)=>{
   const {ctx,encounters}=await access(req,true);
   const data=form(req.body),enc=memberEncounter(encounters,data.encounterId);
+  await requireAssistantTask(ctx,enc.appointment_id);
   if(ctx.role==="assistant"&&enc.status!=="draft")fail(403,"ASSISTANT_DRAFT_ONLY");
   const isValidated=clinician(ctx),status=isValidated?"validated":"draft";
   const normalized={...data,status};

@@ -1500,6 +1500,13 @@ function ReschedulePanel({space,appointment,done,close}:{space:Space;appointment
   </form>
  </div>;
 }
+function AssistantAssignments({space,a}:{space:Space;a:Appointment}){
+ const {lang}=useWords(),t={en:{title:"Assigned dental assistants",help:"Only assigned assistants can access this visit.",assign:"Assign",revoke:"Remove",empty:"No active assistants",error:"Could not update assignment",refresh:"Refresh"}, "fa-AF":{title:"دستیاران تعیین‌شده",help:"تنها دستیاران تعیین‌شده به این ویزیت دسترسی دارند.",assign:"تعیین",revoke:"حذف",empty:"دستیار فعال موجود نیست",error:"تغییر ممکن نشد",refresh:"تازه‌سازی"},"ps-AF":{title:"ټاکل شوي مرستیالان",help:"یوازې ټاکل شوي مرستیالان دې ملاقات ته لاسرسی لري.",assign:"ټاکل",revoke:"لرې کول",empty:"فعال مرستیال نشته",error:"بدلون ناکام شو",refresh:"تازه کول"}}[lang];
+ const path="/clinics/"+encodeURIComponent(space.clinicId)+"/appointments/"+encodeURIComponent(a.id)+"/assistant-tasks";
+ const {data,error,refresh}=useData(path),[busy,setBusy]=useState(false),[failed,setFailed]=useState(false);
+ async function change(mid:string,assigned:boolean){if(busy)return;setBusy(true);setFailed(false);try{await call(path+"/"+encodeURIComponent(mid),"PUT",{assigned});refresh()}catch{setFailed(true)}finally{setBusy(false)}}
+ return <section className="card phase06-detail-section"><h3>{t.title}</h3><p>{t.help}</p>{(failed||error)&&<p role="alert">{t.error} <button type="button" onClick={refresh}>{t.refresh}</button></p>}{!data?<Busy/>:!data.candidates.length?<p>{t.empty}</p>:data.candidates.map((m:{membershipId:string;name:string})=>{const assigned=data.tasks.some((x:any)=>x.membershipId===m.membershipId&&!x.revokedAt);return <div className="phase06-between" key={m.membershipId}><span>{m.name}</span><button type="button" className="btn btn-secondary" disabled={busy||(!assigned&&!data.canAssign)} onClick={()=>void change(m.membershipId,!assigned)}>{assigned?t.revoke:t.assign}</button></div>})}</section>;
+}
 function AppointmentDetail({space}:{space:Space}){
  const {t,fmt,time}=useWords();
  const [id,setId]=useState<string|null>(null);
@@ -1543,6 +1550,7 @@ function AppointmentDetail({space}:{space:Space}){
       {t("reschedule")} ↗</button>}
     </div>
    </section>
+   {(space.role==="owner"||space.role==="dentist"&&a.providerMembershipId===space.membershipId)&&<AssistantAssignments key={a.id} space={space} a={a}/>}
    {reschedule&&<section className="card phase06-detail-section">
     <ReschedulePanel key={a.id+"-"+a.revision} space={space} appointment={a}
       close={()=>setReschedule(false)} done={()=>{setReschedule(false);refresh();}}/>

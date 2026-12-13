@@ -25,3 +25,10 @@ export async function requireAssistantTask(ctx:ResourceContext,appointmentId:str
  AND a.status IN ('confirmed','arrived','in_treatment')`;
  if(!row)fail(403,"ASSISTANT_TASK_REQUIRED");
 }
+
+export async function requireAssistantPatient(ctx:ResourceContext,patientId:string){
+ if(ctx.role!=="assistant"||permitsLegacyClinicFixtures())return;
+ const ids=await assistantTaskIds(ctx);
+ const [row]=await sqlClient`SELECT 1 FROM clinic_appointments WHERE clinic_id=${ctx.clinic.id} AND patient_id=${patientId} AND id=ANY(${ids}::text[]) LIMIT 1`;
+ if(!row)fail(403,"ASSISTANT_TASK_REQUIRED");
+}

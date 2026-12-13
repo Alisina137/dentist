@@ -141,6 +141,7 @@ export function staffManagementRouter(){
           ON CONFLICT(membership_id) DO UPDATE SET state='resolved',reviewed_by=EXCLUDED.reviewed_by,reviewed_at=EXCLUDED.reviewed_at,resolution=EXCLUDED.resolution WHERE clinic_legacy_role_reconciliation.state='pending'`);
       }
       if(!permitsLegacyClinicFixtures())await tx.update(schema.dentistDraft).set({verificationState:"unverified",draftVersion:sql`${schema.dentistDraft.draftVersion}+1`,updatedAt:new Date(),updatedBy:req.actor!.id}).where(eq(schema.dentistDraft.membershipId,m.id));
+      await tx.execute(sql`UPDATE clinic_assistant_tasks SET revoked_at=now(),revoked_by=${req.actor!.id} WHERE clinic_id=${clinicId} AND assistant_membership_id=${m.id} AND revoked_at IS NULL`);
       // Unclaimed invites issued by a demoted manager cannot silently survive.
       await tx.update(schema.clinicInvitation).set({status:"revoked",resolutionReason:"Inviter permission revoked",resolvedAt:new Date(),updatedAt:new Date()})
         .where(and(eq(schema.clinicInvitation.clinicId,clinicId),
@@ -176,6 +177,7 @@ export function staffManagementRouter(){
       if(!changed.length)fail(409,"STALE_MEMBERSHIP");
       if(status==="revoked")await tx.execute(sql`UPDATE clinic_staff_credentials SET state='revoked',revoked_at=now() WHERE membership_id=${m.id} AND state='pending'`);
       if(status!=="active"){
+        await tx.execute(sql`UPDATE clinic_assistant_tasks SET revoked_at=now(),revoked_by=${req.actor!.id} WHERE clinic_id=${clinicId} AND assistant_membership_id=${m.id} AND revoked_at IS NULL`);
         await revokeSessions(tx,m.userId);
         await tx.update(schema.clinicInvitation).set({status:"revoked",resolvedAt:new Date(),updatedAt:new Date()})
           .where(and(eq(schema.clinicInvitation.clinicId,clinicId),
