@@ -84,7 +84,7 @@ export async function activateOwner(application:string,actor:Actor,raw:unknown,v
   await tx`INSERT INTO clinic_memberships(id,clinic_id,user_id,role,status,clinician_enabled)
    VALUES(${member},${clinic},${actor.id},'owner','active',false)`;
   await tx`INSERT INTO clinic_subscriptions(id,clinic_id,plan_version_id,status,current_period_ends_at)
-   VALUES(${subscription},${clinic},${p.id},'active',now()+${days}*interval '1 day')`;
+   VALUES(${subscription},${clinic},${p.id},'active',now()+${days}::int*interval '1 day')`;
   // Compatibility with existing clinic verification views: copy bounded verified documents into private clinic scope.
   for(const doc of docs)await tx`INSERT INTO clinic_evidence(id,clinic_id,kind,file_name,mime,size_bytes,digest,content,uploaded_by,created_at)
    VALUES(${randomUUID()},${clinic},${doc.kind},${doc.file_name},${doc.mime},${doc.size_bytes},${doc.digest},${doc.content_base64},${actor.id},${doc.created_at})`;

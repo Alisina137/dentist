@@ -49,7 +49,7 @@ const applicantCall=(path:string,method:string,body:unknown,who:Awaited<ReturnTy
 async function apply(who:Awaited<ReturnType<typeof signup>>,name:string){
  const draft=ok(await applicantCall(appRoot,"POST",{},who),201).application;
  const path=appRoot+"/"+draft.id;
- const details={legalName:name,displayName:name,clinicType:"office",province:"Kabul",city:"Kabul",district:"",address:"Synthetic address",phone:"0700123456",email:"test@example.invalid",licenseNumber:"SYNTHETIC",plannedDentistCount:"2"};
+ const details={legalName:name,displayName:name,clinicType:"office",province:"Kabul",city:"Kabul",district:"",address:"Synthetic address",phone:"0700123456",email:"test@example.invalid",licenseNumber:"SYNTHETIC-"+tag,plannedDentistCount:"2"};
  const saved=ok(await applicantCall(path,"PUT",{revision:draft.revision,details},who),200).application;
  const uploaded=ok(await applicantCall(path+"/evidence","POST",{revision:saved.revision,fileName:"license.pdf",contentBase64:pdf.toString("base64")},who),201).application;
  const read=ok(await applicantCall(path,"GET",undefined,who),200);
@@ -109,6 +109,61 @@ try{
  (SELECT count(*) FROM audit_events WHERE actor_id=${admin.id} AND action LIKE 'owner_application.review.%') AS reviews,
  (SELECT count(*) FROM audit_events WHERE actor_id=${admin.id} AND action='owner_application.evidence_downloaded') AS downloads`;
  assert.equal(Number(counts.clinics),0);assert.equal(Number(counts.memberships),0);assert.equal(Number(counts.activations),0);assert.equal(Number(counts.reviews),3);assert.equal(Number(counts.downloads),1);
+ // Phase39: prove the entire approved-application-to-owner lifecycle on real HTTP and PostgreSQL.
+ const catalog={planKey:"business",billingPeriod:"monthly",label:"Synthetic plan",priceAfn:1250,staffLimit:9,branchLimit:2,trialDays:14,graceDays:7};
+ const oldPlan=ok(await call("/v1/admin/plans","POST",catalog,admin.cookie),201).plan;
+ const plan=ok(await call("/v1/admin/plans","POST",{...catalog,label:"Synthetic activation plan"},admin.cookie),201).plan;
+ const pending=ok(await applicantCall(first.path,"GET",undefined,applicant),200);
+ assert.ok(pending.plans.some((p:any)=>p.id===plan.id));
+ assert.ok(!pending.plans.some((p:any)=>p.id===oldPlan.id));
+ assert.ok(!JSON.stringify(pending.plans).includes("priceAfn"));
+ const make=(appId:string,revision:number,planId:string)=>({revision,planVersionId:planId,idempotencyKey:appId+":"+planId,accepted:true});
+ const activation=make(first.draft.id,pending.application.revision,plan.id);
+ const activationPath=first.path+"/activate";
+ ok(await applicantCall(activationPath,"POST",activation,plain),404);
+ ok(await applicantCall(second.path+"/activate","POST",make(second.draft.id,other.revision+1,plan.id),deniedApplicant),409);
+ ok(await applicantCall(activationPath,"POST",{...activation,accepted:false},applicant),422);
+ ok(await applicantCall(activationPath,"POST",{...activation,idempotencyKey:"wrong"},applicant),422);
+ ok(await applicantCall(activationPath,"POST",{...activation,owner:true},applicant),422);
+ ok(await applicantCall(activationPath,"POST",{...activation,revision:activation.revision-1},applicant),409);
+ ok(await applicantCall(activationPath,"POST",make(first.draft.id,activation.revision,oldPlan.id),applicant),422);
+ const concurrent=await Promise.all([applicantCall(activationPath,"POST",activation,applicant),applicantCall(activationPath,"POST",activation,applicant)]);
+ assert.deepEqual(concurrent.map(r=>r.status).sort(),[200,201]);
+ const activated=concurrent.find(r=>r.status===201)!.data.activation;
+ assert.equal(activated.clinicId,concurrent.find(r=>r.status===200)!.data.activation.clinicId);
+ assert.equal(activated.planVersionId,plan.id);assert.equal(activated.subscriptionStatus,"active");
+ assert.ok(Date.parse(activated.periodEndsAt)>Date.now()+29*86400000);
+ const replay=ok(await applicantCall(activationPath,"POST",activation,applicant),200);
+ assert.equal(replay.replayed,true);assert.equal(replay.activation.periodEndsAt,activated.periodEndsAt);
+ ok(await applicantCall(activationPath,"POST",make(first.draft.id,activation.revision,oldPlan.id),applicant),409);
+ const state=ok(await applicantCall(first.path,"GET",undefined,applicant),200);
+ assert.equal(state.application.state,"activated");assert.equal(state.activation.clinicId,activated.clinicId);
+ const ctx=ok(await applicantCall("/v1/team/context","GET",undefined,applicant),200);
+ assert.equal(ctx.clinics.length,1);assert.equal(ctx.clinics[0].role,"owner");assert.equal(ctx.clinics[0].clinicianEnabled,false);
+ const clinic=ok(await applicantCall("/v1/clinics/"+activated.clinicId,"GET",undefined,applicant),200);
+ assert.equal(clinic.clinic.status,"approved");assert.equal(clinic.effectiveStatus,"active");assert.equal(clinic.invoices.length,0);assert.equal(clinic.documents.length,1);
+ ok(await applicantCall("/v1/clinics/"+activated.clinicId,"GET",undefined,plain),404);
+ ok(await applicantCall("/v1/clinics/"+activated.clinicId+"/subscription/request","POST",{planVersionId:plan.id,evidenceReference:"not-permitted"},applicant),409);
+ const [activeCounts]=await sqlClient`SELECT
+ (SELECT count(*) FROM clinics WHERE owner_user_id=${applicant.id}) AS clinics,
+ (SELECT count(*) FROM clinic_memberships WHERE user_id=${applicant.id}) AS memberships,
+ (SELECT count(*) FROM clinic_subscriptions WHERE clinic_id=${activated.clinicId}) AS subscriptions,
+ (SELECT count(*) FROM clinic_owner_activations WHERE application_id=${first.draft.id}) AS activations,
+ (SELECT count(*) FROM platform_subscription_invoices WHERE clinic_id=${activated.clinicId}) AS invoices,
+ (SELECT count(*) FROM audit_events WHERE actor_id=${applicant.id} AND action='owner_application.activated') AS audit`;
+ for(const name of ["clinics","memberships","subscriptions","activations","audit"])assert.equal(Number(activeCounts[name]),1,name);
+ assert.equal(Number(activeCounts.invoices),0);
+ const third=await apply(plain,"Synthetic P39 duplicate "+tag);
+ const thirdReq=make(third.draft.id,third.draft.revision,plan.id);
+ ok(await applicantCall(third.path+"/activate","POST",thirdReq,plain),409);
+ const thirdSubmitted=await submit(plain,third);
+ const thirdApproved=ok(await call(root+"/"+third.draft.id+"/review","POST",{revision:thirdSubmitted.revision,decision:"approve",reason:"Synthetic duplicate license check",confirmation:third.name,evidenceChecked:true},admin.cookie),200).application;
+ ok(await applicantCall(third.path+"/activate","POST",make(third.draft.id,thirdApproved.revision,plan.id),plain),409);
+ const [rollback]=await sqlClient`SELECT (SELECT count(*) FROM clinics WHERE owner_user_id=${plain.id}) AS clinics,
+ (SELECT count(*) FROM clinic_memberships WHERE user_id=${plain.id}) AS memberships,
+ (SELECT count(*) FROM clinic_owner_activations WHERE application_id=${third.draft.id}) AS activations`;
+ assert.equal(Number(rollback.clinics),0);assert.equal(Number(rollback.memberships),0);assert.equal(Number(rollback.activations),0);
+ console.log("PH39 ownership activation HTTP suite passed: approval, latest plan, idempotency, concurrent requests, owner scope, no invoices, duplicate license rollback");
  // Revoke an actual admin grant; existing cookie cannot access evidence or queue.
  await sqlClient`UPDATE platform_admins SET revoked_at=now() WHERE user_id=${admin.id}`;
  ok(await call(root,"GET",undefined,admin.cookie),403);

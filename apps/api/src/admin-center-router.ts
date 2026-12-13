@@ -74,8 +74,8 @@ async function getAlerts(adminId:string):Promise<Alert[]>{
   "/admin/reviews","Patient reviews awaiting moderation",
   "Review published-content policy without exposing medical records.");
  add("invoices",asNum(finance[0].total),finance[0].newest,
-  "/admin/subscriptions?status=awaiting","Subscription payments older than 48 hours",
-  "Check payment evidence independently before verifying.","critical");
+  "/admin/subscriptions?status=awaiting","Historical pending subscription records",
+  "Read-only archive; platform payment verification is retired.","info");
  add("support",asNum(support[0].total),support[0].newest,
   "/admin/support","Support requests older than 48 hours",
   "Review unanswered or untriaged support cases.","critical");
