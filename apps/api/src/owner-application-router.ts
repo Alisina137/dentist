@@ -3,8 +3,9 @@ import {Router,type Request,type Response,type NextFunction} from "express";
 import {fromNodeHeaders} from "better-auth/node";
 import {sqlClient} from "@dandanlink/db";
 import {auth} from "./auth.js";
+import {activateOwner,availableOwnerPlans,ownerActivationView,ActivationFault} from "./owner-activation.js";
 
-type R=Request&{applicantId?:string};
+type R=Request&{applicantId?:string;applicantSessionId?:string};
 class Fault extends Error{constructor(public status:number,public code:string){super(code)}}
 function fail(status:number,code:string):never{throw new Fault(status,code)}
 const run=(fn:(req:R,res:Response)=>Promise<void>)=>(req:R,res:Response,next:NextFunction)=>{fn(req,res).catch(next)};
@@ -74,17 +75,17 @@ export function ownerApplicationRouter(){
  api.use((req:R,res,next)=>{
   res.setHeader("Cache-Control","private, no-store");
   // Cookie-authenticated writes require an explicit trusted Origin. Native clients use bearer.
-  if(!["GET","HEAD","OPTIONS"].includes(req.method)&&!req.headers.origin&&!/^Bearer\s+\S+$/i.test(req.headers.authorization||"")){
+  if(!["GET","HEAD","OPTIONS"].includes(req.method)&&!req.headers.origin&&(!/^Bearer\s+\S+$/i.test(req.headers.authorization||"")||Boolean(req.headers.cookie))){
    res.status(403).json({code:"ORIGIN_REQUIRED"});return;
   }
   void (async()=>{
    const session=await auth.api.getSession({headers:fromNodeHeaders(req.headers)});
-   if(!session?.user)fail(401,"AUTH_REQUIRED");
+   if(!session?.user||!session.session)fail(401,"AUTH_REQUIRED");
    if(session.user.emailVerified!==true)fail(403,"EMAIL_VERIFICATION_REQUIRED");
    const [actor]=await sqlClient`SELECT u.id,u.email_verified,EXISTS(SELECT 1 FROM platform_admins a WHERE a.user_id=u.id AND a.revoked_at IS NULL) AS admin,EXISTS(SELECT 1 FROM platform_support_agents a WHERE a.user_id=u.id AND a.revoked_at IS NULL) AS support FROM auth_users u WHERE u.id=${session.user.id}`;
    if(!actor||!actor.email_verified)fail(403,"EMAIL_VERIFICATION_REQUIRED");
    if(actor.admin||actor.support)fail(403,"WORKSPACE_DENIED");
-   req.applicantId=actor.id;next();
+   req.applicantId=actor.id;req.applicantSessionId=session.session.id;next();
   })().catch(next);
  });
  api.get("/",run(async(req,res)=>{
@@ -109,7 +110,9 @@ export function ownerApplicationRouter(){
   if(!row)fail(404,"NOT_FOUND");
   const docs=await sqlClient`SELECT id,file_name AS "fileName",mime,size_bytes AS "sizeBytes" FROM clinic_owner_application_evidence WHERE application_id=${application} AND applicant_user_id=${actor} ORDER BY created_at`;
   const reviews=await sqlClient`SELECT decision,reason,created_at AS "createdAt" FROM clinic_owner_application_reviews WHERE application_id=${application} ORDER BY created_at DESC`;
-  res.json({application:view(row),documents:docs,reviews});
+  const plans=row.state==="approved_pending_plan"?await availableOwnerPlans():[];
+  const activation=row.state==="activated"?await ownerActivationView(application,actor):null;
+  res.json({application:view(row),documents:docs,reviews,plans,activation});
  }));
  api.put("/:id",run(async(req,res)=>{
   const actor=req.applicantId!,application=id(req.params.id),b=bodyObject(req.body);keys(b,["revision","details"]);
@@ -165,8 +168,13 @@ export function ownerApplicationRouter(){
   });
   res.json({application:view(row)});
  }));
+ api.post("/:id/activate",run(async(req,res)=>{
+  const result=await activateOwner(id(req.params.id),{id:req.applicantId!,sessionId:req.applicantSessionId!},req.body,details);
+  res.status(result.replayed?200:201).json(result);
+ }));
  api.use((error:unknown,_req:Request,res:Response,next:NextFunction)=>{
-  if(error instanceof Fault){res.status(error.status).json({code:error.code});return}
+  if(error instanceof Fault||error instanceof ActivationFault){res.status(error.status).json({code:error.code});return}
+  if((error as {code?:string})?.code==="23505"){res.status(409).json({code:"ACTIVATION_CONFLICT"});return;}
   if(process.env.NODE_ENV==="test"){const diagnostic=error as {name?:string;code?:string};console.error("PH37 unexpected error",diagnostic?.name||"unknown",diagnostic?.code||"no-sqlstate");}
   next(error);
  });

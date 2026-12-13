@@ -749,7 +749,7 @@ export function NativeClinicApp({onChangeWorkspace}:{onChangeWorkspace:()=>void}
         {c.clinicName}</Text></Pressable>)}
      </ScrollView>
     </Card>}
-    {tab==="onboard"&&(!active||creatingNew)?<NativeOwnerApplication locale={locale} request={phase20Request}/>:tab==="onboard"&&active?.role==="owner"&&token?
+    {tab==="onboard"&&(!active||creatingNew)?<NativeOwnerApplication locale={locale} request={phase20Request} onOpenClinic={async clinicId=>{await reloadClinic();setSelected(clinicId);setCreatingNew(false);setTab("overview")}}/>:tab==="onboard"&&active?.role==="owner"&&token?
     <View style={{gap:14}}>
      <NativeClinicPhase20 key={active.clinicId} clinicId={active.clinicId}
       locale={locale} token={token} api={API} request={phase20Request}

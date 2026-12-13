@@ -1,7 +1,7 @@
 "use client";
 import React,{useCallback,useEffect,useRef,useState} from "react";
 import {usePreferences} from "./index";
-import {blankOwnerDetails,ownerFields,ownerText,ownerState,type OwnerDetails,type OwnerApplication,type OwnerView,type OwnerLocale} from "./owner-application-model";
+import {activationText,blankOwnerDetails,ownerFields,ownerText,ownerState,type OwnerDetails,type OwnerApplication,type OwnerView,type OwnerLocale} from "./owner-application-model";
 const API=process.env.NEXT_PUBLIC_API_URL||"http://localhost:4000", root="/v1/owner-applications";
 class RequestError extends Error{constructor(public status:number,public code:string){super(code)}}
 async function request<T>(path:string,method="GET",body?:unknown):Promise<T>{
@@ -12,9 +12,11 @@ export function OwnerApplicationLink(){const {locale}=usePreferences();return <a
 export function OwnerApplicationPortal({audience="patient"}:{audience?:"patient"|"clinic"}){
  const {locale}=usePreferences(),lang=locale as OwnerLocale,t=ownerText[lang];
  const [data,setData]=useState<OwnerView|null>(null),[form,setForm]=useState<OwnerDetails>({...blankOwnerDetails}),[attested,setAttested]=useState(false),[dirty,setDirty]=useState(false);
+ const [plan,setPlan]=useState(""),[accepted,setAccepted]=useState(false);
+ const at=activationText[lang];
  const [busy,setBusy]=useState(true),[err,setErr]=useState(""),[code,setCode]=useState(""),[notice,setNotice]=useState("");
  const generation=useRef(0),fileRef=useRef<HTMLInputElement>(null);
- const update=useCallback((next:OwnerView|null)=>{setData(next);setForm({...blankOwnerDetails,...next?.application.details});setDirty(false);setAttested(false);if(fileRef.current)fileRef.current.value=""},[]);
+ const update=useCallback((next:OwnerView|null)=>{setData(next);setForm({...blankOwnerDetails,...next?.application.details});setDirty(false);setAttested(false);setPlan("");setAccepted(false);if(fileRef.current)fileRef.current.value=""},[]);
  const load=useCallback(async()=>{const ticket=++generation.current;setBusy(true);setErr("");setCode("");try{
   const list=await request<{applications:OwnerApplication[]}>("");
   const first=list.applications.find(x=>["draft","submitted","needs_info","approved_pending_plan"].includes(x.state))||list.applications[0];
@@ -36,7 +38,11 @@ export function OwnerApplicationPortal({audience="patient"}:{audience?:"patient"
  {notice&&<p role="status">{notice}</p>}
  {(code==="AUTH_REQUIRED"||code==="EMAIL_VERIFICATION_REQUIRED")?<a className="btn btn-primary" href={code==="EMAIL_VERIFICATION_REQUIRED"?(audience==="clinic"?"/clinic/verify":"/verify"):login}>{code==="EMAIL_VERIFICATION_REQUIRED"?t.verify:t.login}</a>:
  !a&&!busy&&!err?<button className="btn btn-primary" onClick={()=>void act(()=>request("","POST",{}))}>{t.create}</button>:null}
- {a&&<><h2>{ownerState(lang,a.state)}</h2><p>{t.approval}</p>
+ {a&&<><h2>{ownerState(lang,a.state)}</h2><p>{a.state==="activated"?at.done:t.approval}</p>
+ {a.state==="approved_pending_plan"&&<section style={{display:"grid",gap:12,padding:16,border:"1px solid #b8d6e8",borderRadius:12}}><h3>{at.choose}</h3><p>{at.intro}</p>
+ {!data?.plans?.length?<p role="status">{at.noPlans}</p>:<>{data.plans.map(p=><label key={p.id} style={{border:"1px solid #dbe4eb",padding:12,borderRadius:10,display:"grid",gap:6}}><span><input type="radio" name="activation-plan" checked={plan===p.id} disabled={busy} onChange={()=>{setPlan(p.id);setAccepted(false)}}/> <strong>{p.label}</strong> · {at[p.billingPeriod]}</span><span>{at.staff}: {p.staffLimit} · {at.branches}: {p.branchLimit}</span><small>{at.noCharge}</small></label>)}
+ <label><input type="checkbox" checked={accepted} disabled={busy||!plan} onChange={e=>setAccepted(e.target.checked)}/> {at.accept}</label><button className="btn btn-primary" disabled={busy||!plan||!accepted} onClick={()=>void act(()=>request("/"+a.id+"/activate","POST",{revision:a.revision,planVersionId:plan,idempotencyKey:a.id+":"+plan,accepted:true}),at.done)}>{at.activate}</button></>}</section>}
+ {a.state==="activated"&&data?.activation&&<section style={{padding:16,border:"1px solid #b8d6e8",borderRadius:12}}><h3>{data.activation.clinicName}</h3><p>{data.activation.planLabel} · {at[data.activation.billingPeriod]}</p><p>{at.period}: {new Intl.DateTimeFormat(lang,{dateStyle:"medium",timeZone:"Asia/Kabul"}).format(new Date(data.activation.periodEndsAt))}</p><a className="btn btn-primary" href={audience==="clinic"?"/clinic":(process.env.NEXT_PUBLIC_CLINIC_WEB_URL||"https://dandanlink-clinic-alisina.onrender.com")+"/clinic"}>{at.open}</a></section>}
  <div style={{display:"grid",gap:12,gridTemplateColumns:"repeat(auto-fit,minmax(220px,1fr))"}}>
  {ownerFields.map(k=><label key={k} style={{display:"grid",gap:5}}>{t[k]}{k==="clinicType"?<select disabled={!editable||busy} value={form[k]} onChange={e=>{setForm({...form,[k]:e.target.value});setDirty(true)}}>{(["solo","office","specialty"] as const).map(v=><option key={v} value={v}>{t[v]}</option>)}</select>:
  <input disabled={!editable||busy} value={form[k]} maxLength={k==="address"?250:k==="email"?160:120} onChange={e=>{setForm({...form,[k]:e.target.value});setDirty(true)}}/>}</label>)}</div>

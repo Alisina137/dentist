@@ -16,15 +16,15 @@ test("Phase D finance is MFA-only, uses real database totals and never includes 
  assert.doesNotMatch(finance,/Math\.random|mockData|seedDemo|sampleData/);
  assert.match(read("apps/api/src/phase02.ts"),/eq\(schema\.platformInvoice\.status,"awaiting"\)/);
 });
-test("Phase D finance UI isolates decisions to their invoice and requires proof & explicit confirmation",()=>{
+test("Phase D finance UI retains historical invoices as a read-only archive",()=>{
  const ui=read("packages/ui-web/src/admin-finance.tsx");
  for(const token of ['AdminFinancePortal','QueueTools','QueuePager','QueueEmpty',
-  'selected.id!==invoice.id','selected.action==="confirm"','reference!==invoice.evidenceReference',
-  'reason.trim().length<5','setVerified(false)','type="checkbox"','maxLength={400}',
+  'activationText','at.historical','at.noPayment',
   'historyId','AbortController','credentials:"include"','cache:"no-store"',
   'setResults(null)','new Intl.NumberFormat(lang)','timeZone:"Asia/Kabul"',
   '"fa-AF"','"ps-AF"','reconciliation','subscriptions','invoices'])
   assert.ok(ui.includes(token),token);
+ assert.doesNotMatch(ui,/\/admin\/invoices\/.*\/decision/);
  assert.match(read("apps/admin-web/app/admin/subscriptions/page.tsx"),/AdminFinancePortal/);
  assert.match(read("apps/admin-web/app/layout.tsx"),/admin-phase-d\.css/);
  assert.match(read("packages/ui-web/package.json"),/"\.\/admin-finance"/);

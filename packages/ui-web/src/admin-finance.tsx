@@ -1,7 +1,8 @@
 "use client";
-import React,{useEffect,useState,type FormEvent} from "react";
+import React,{useEffect,useState} from "react";
 import {CareIcon,InlineAlert,usePreferences} from "./index";
 import {QueueTools,QueuePager,QueueEmpty} from "./admin-moderation";
+import {activationText} from "./owner-application-model";
 
 const API=process.env.NEXT_PUBLIC_API_URL||"http://localhost:4000";
 type Locale="en"|"fa-AF"|"ps-AF";
@@ -82,25 +83,19 @@ async function read<T>(path:string,signal?:AbortSignal):Promise<T>{
  if(!res.ok)throw Error(data.code||"REQUEST_FAILED");
  return data;
 }
-async function mutate(path:string,payload:unknown){
- const res=await fetch(API+"/v1"+path,{method:"POST",credentials:"include",cache:"no-store",
-  headers:{"Content-Type":"application/json"},body:JSON.stringify(payload)});
- const data=await res.json().catch(()=>({})) as {code?:string};
- if(!res.ok)throw Error(data.code||"REQUEST_FAILED");
-}
 const formatDate=(s:string|null,locale:Locale)=>!s?"—":
  new Intl.DateTimeFormat(locale,{timeZone:"Asia/Kabul",dateStyle:"medium"}).format(new Date(s));
 export function AdminFinancePortal(){
  const {locale}=usePreferences(),lang=(locale in L?locale:"en") as Locale;
- const t=(key:string)=>L[lang][key]||L.en[key]||key;
+ const at=activationText[lang];
+ const t=(key:string)=>key==="title"?at.subscription:key==="subtitle"?at.noPayment:key==="invoices"||key==="queue"?at.historical:L[lang][key]||L.en[key]||key;
  const number=(value:number)=>new Intl.NumberFormat(lang).format(value);
- const [tab,setTab]=useState<"invoices"|"subscriptions">("invoices");
- const [status,setStatus]=useState("awaiting"),[sort,setSort]=useState<"newest"|"oldest">("newest");
+ const [tab,setTab]=useState<"invoices"|"subscriptions">("subscriptions");
+ const [status,setStatus]=useState("active"),[sort,setSort]=useState<"newest"|"oldest">("newest");
  const [draft,setDraft]=useState(""),[q,setQ]=useState(""),[page,setPage]=useState(1),[refresh,setRefresh]=useState(0);
  const [summary,setSummary]=useState<Summary|null>(null),[results,setResults]=useState<Page<Invoice|Subscription>|null>(null);
  const [error,setError]=useState(""),[notice,setNotice]=useState(""),[loading,setLoading]=useState(true),[saving,setSaving]=useState(false);
- const [selected,setSelected]=useState<{id:string;action:"confirm"|"reject"}|null>(null);
- const [reason,setReason]=useState(""),[reference,setReference]=useState(""),[verified,setVerified]=useState(false);
+
  const [historyId,setHistoryId]=useState(""),[history,setHistory]=useState<Array<{action:string;at:string;outcome:string}>>([]);
  useEffect(()=>{
   const query=new URLSearchParams(location.search).get("status");
@@ -133,27 +128,7 @@ export function AdminFinancePortal(){
   ["active","trialing","grace","expired","cancelled","all"];
  function switchTab(value:"invoices"|"subscriptions"){
   setTab(value);setStatus(value==="invoices"?"awaiting":"active");setPage(1);setDraft("");setQ("");
-  setSelected(null);setHistoryId("");setError("");setNotice("");
- }
- function openReview(invoice:Invoice,action:"confirm"|"reject"){
-  if(invoice.status!=="awaiting")return;
-  setSelected({id:invoice.id,action});setReason("");setReference("");setVerified(false);
-  setHistoryId("");
- }
- async function decision(e:FormEvent,invoice:Invoice){
-  e.preventDefault();
-  if(!selected||selected.id!==invoice.id||!verified||reason.trim().length<5||reason.trim().length>400
-   ||selected.action==="confirm"&&reference!==invoice.evidenceReference)return;
-  setSaving(true);setError("");setNotice("");
-  try{
-   await mutate("/admin/invoices/"+invoice.id+"/decision",{
-    action:selected.action,reason:reason.trim(),
-    confirmation:selected.action==="confirm"?reference:undefined
-   });
-   setSelected(null);setReason("");setReference("");setVerified(false);
-   setNotice(t("success"));setRefresh(x=>x+1);
-  }catch(e){setError(e instanceof Error?e.message:t("failure"))}
-  finally{setSaving(false)}
+  setHistoryId("");setError("");setNotice("");
  }
  const rows=(tab==="invoices"?results?.invoices:results?.subscriptions)||[];
  return <main className="adm-d-finance">
@@ -183,10 +158,10 @@ export function AdminFinancePortal(){
   <div className="adm-d-filters">
    <div role="group" aria-label={t("status")} className="adm-d-pills">
     {filterStatuses.map(key=><button type="button" key={key} aria-pressed={status===key}
-     onClick={()=>{setStatus(key);setPage(1);setSelected(null);setHistoryId("");}}>{t(key)}</button>)}
+     onClick={()=>{setStatus(key);setPage(1);setHistoryId("");}}>{t(key)}</button>)}
    </div>
    <QueueTools draft={draft} onDraftChange={setDraft} placeholder={t("searchHint")}
-    onSubmit={()=>{setQ(draft.trim());setPage(1);setSelected(null);}}
+    onSubmit={()=>{setQ(draft.trim());setPage(1);}}
     onClear={()=>{setDraft("");setQ("");setPage(1);}}
     sort={sort} onSortChange={v=>{setSort(v);setPage(1);}}/>
   </div>
@@ -211,32 +186,8 @@ export function AdminFinancePortal(){
       </div>
       <div className="adm-d-record-actions">
        <a className="adm-d-link" href={"/admin/clinics/"+invoice.clinicId}>{t("details")} →</a>
-       {invoice.status==="awaiting"?<>
-        <button type="button" className="btn btn-primary" disabled={saving}
-         onClick={()=>openReview(invoice,"confirm")}>{t("verify")}</button>
-        <button type="button" className="btn btn-secondary" disabled={saving}
-         onClick={()=>openReview(invoice,"reject")}>{t("reject")}</button>
-       </>:<button type="button" className="btn btn-secondary"
-        onClick={()=>setHistoryId(historyId===invoice.id?"":invoice.id)}>
-        {historyId===invoice.id?t("hideHistory"):t("history")}</button>}
+       <button type="button" className="btn btn-secondary" onClick={()=>setHistoryId(historyId===invoice.id?"":invoice.id)}>{historyId===invoice.id?t("hideHistory"):t("history")}</button>
       </div>
-      {selected?.id===invoice.id&&<form className="adm-d-decision" onSubmit={e=>void decision(e,invoice)}>
-       <h3>{t("reviewPrompt")} — {t(selected.action==="confirm"?"verify":"reject")}</h3>
-       <p className="adm-d-warning">{t("warning")}</p>
-       <label>{t("reason")}<textarea minLength={5} maxLength={400} required
-        placeholder={t("reasonHint")} value={reason} onChange={e=>setReason(e.target.value)}/></label>
-       {selected.action==="confirm"&&<label>{t("confirmation")}<input type="text"
-        autoComplete="off" required value={reference} onChange={e=>setReference(e.target.value)}/></label>}
-       <label className="adm-d-check"><input type="checkbox" required checked={verified}
-        onChange={e=>setVerified(e.target.checked)}/>{t("confirm")}</label>
-       <div className="adm-d-decision-actions">
-        <button className="btn btn-secondary" type="button" disabled={saving}
-         onClick={()=>setSelected(null)}>{t("cancel")}</button>
-        <button className="btn btn-primary" type="submit"
-         disabled={saving||!verified||reason.trim().length<5||
-          (selected.action==="confirm"&&reference!==invoice.evidenceReference)}>
-         {saving?t("loading"):t(selected.action==="confirm"?"verify":"reject")}</button></div>
-      </form>}
       {historyId===invoice.id&&<div className="adm-d-audit"><h3>{t("history")}</h3>
        {history.length?history.map((event,i)=><p key={i}>
         {event.action.split(".").at(-1)} · {formatDate(event.at,lang)}</p>):
@@ -253,7 +204,7 @@ export function AdminFinancePortal(){
        href={"/admin/clinics/"+sub.clinicId}>{t("details")} →</a></div>
      </article>)}</div>}
    <QueuePager page={page} total={results?.total||0} pageSize={results?.pageSize||10}
-    onPage={p=>{setPage(p);setSelected(null);setHistoryId("");}} loading={loading}/>
+    onPage={p=>{setPage(p);setHistoryId("");}} loading={loading}/>
   </section>
  </main>;
 }

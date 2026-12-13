@@ -216,6 +216,7 @@ export function phase02Router() {
     const p=await db.query.planVersion.findFirst({where:eq(schema.planVersion.id,c.selectedPlanId)});
     if(!p)fail(422,"PLAN_UNAVAILABLE");
     const previous=await db.query.clinicSubscription.findFirst({where:eq(schema.clinicSubscription.clinicId,c.id)});
+    if(!previous&&!permitsLegacyClinicFixtures())fail(409,"OWNERSHIP_APPLICATION_REQUIRED");
     if(!previous&&!p.active)fail(422,"PLAN_UNAVAILABLE");
     await db.transaction(async tx=>{
       const changed=await tx.update(schema.clinic).set({
@@ -237,6 +238,7 @@ export function phase02Router() {
   api.post("/clinics/:id/subscription/request",job(async(req,res)=>{
     owner(req);
     const c=await ownerClinic(req,String(req.params.id));
+    if(!permitsLegacyClinicFixtures()||await db.query.clinicOwnerActivation.findFirst({where:eq(schema.clinicOwnerActivation.clinicId,c.id)}))fail(409,"PAYMENT_FLOW_RETIRED");
     const sub=await db.query.clinicSubscription.findFirst({where:eq(schema.clinicSubscription.clinicId,c.id)});
     if(!sub)fail(409,"SUBSCRIPTION_NOT_STARTED");
     const plan=await selectedPlan(req.body?.planVersionId);
@@ -424,6 +426,7 @@ export function phase02Router() {
     admin(req);
     const invoice=await db.query.platformInvoice.findFirst({where:eq(schema.platformInvoice.id,String(req.params.id))});
     if(!invoice)fail(404,"NOT_FOUND");
+    if(!permitsLegacyClinicFixtures()||await db.query.clinicOwnerActivation.findFirst({where:eq(schema.clinicOwnerActivation.clinicId,invoice.clinicId)}))fail(409,"PAYMENT_FLOW_RETIRED");
     if(invoice.status!=="awaiting")fail(409,"INVOICE_ALREADY_DECIDED");
     const action=String(req.body?.action);
     if(!["confirm","reject"].includes(action))fail(422,"INVALID_ACTION");

@@ -1,6 +1,7 @@
 
 "use client";
 import React, { useEffect, useState, type FormEvent, type ReactNode } from "react";
+import {activationText,type OwnerLocale} from "./owner-application-model";
 import { authClient, AccountStatus, InlineAlert, usePreferences, LocaleControls, CareIcon } from "./index";
 import {clinicSettingsCanSave} from "./clinic-staff-model";
 import { AdminModerationPortal } from "./phase12";
@@ -979,67 +980,26 @@ function ClinicSettings(){
  </div>;
 }
 function ClinicSubscription(){
- const l=useText();
+ const l=useText(),{locale}=usePreferences(),at=activationText[locale as OwnerLocale];
  const {data,error,refresh}=useResource("/clinics");
- const {data:published}=useResource("/public/plans");
- const [selected,setSelected]=useState("");
- const [detail,setDetail]=useState<any>(null);
- const [plan,setPlan]=useState("");
- const [reference,setReference]=useState("");
- const [busy,setBusy]=useState(false),[failure,setFailure]=useState(""),[message,setMessage]=useState("");
- useEffect(()=>{
-  const fromUrl=new URLSearchParams(window.location.search).get("clinic");
-  if(fromUrl)setSelected(fromUrl);
-  else if(data?.clinics?.length&&!selected)setSelected(data.clinics[0].id);
- },[data,selected]);
- useEffect(()=>{if(selected)send("/clinics/"+selected).then(setDetail)
-   .catch(e=>setFailure(e.message));},[selected]);
- async function requestPay(e:FormEvent){
-  e.preventDefault();setBusy(true);setFailure("");setMessage("");
-  try{
-   await send("/clinics/"+selected+"/subscription/request","POST",{planVersionId:plan,evidenceReference:reference});
-   setDetail(await send("/clinics/"+selected));setMessage(l("awaiting"));setReference("");refresh();
-  }catch(e){setFailure((e as Error).message);}finally{setBusy(false);}
- }
+ const [selected,setSelected]=useState(""),[detail,setDetail]=useState<any>(null),[failure,setFailure]=useState("");
+ useEffect(()=>{const fromUrl=new URLSearchParams(window.location.search).get("clinic");
+  if(!selected&&data?.clinics?.length)setSelected(data.clinics.some((c:any)=>c.id===fromUrl)?fromUrl!:data.clinics[0].id)},[data,selected]);
+ useEffect(()=>{let alive=true;setDetail(null);setFailure("");if(selected)send("/clinics/"+selected).then(x=>{if(alive)setDetail(x)}).catch(e=>{if(alive)setFailure(e.message)});return()=>{alive=false}},[selected]);
  if(error)return <DataError message={error} retry={refresh}/>;
  if(!data)return <InlineAlert>{l("loading")}</InlineAlert>;
- if(!data.clinics.length)return <div className="card panel"><Empty>{l("noClinics")}</Empty>
-   <a className="btn btn-primary" href="/clinic/onboarding">{l("newClinic")}</a></div>;
- const current=detail?.subscription;
- const activePlan=detail?.plan;
- const picked=published?.plans?.find((p:any)=>p.id===plan);
+ if(!data.clinics.length)return <div className="card panel"><Empty>{l("noClinics")}</Empty><a className="btn btn-primary" href="/clinic/onboarding">{l("newClinic")}</a></div>;
+ const current=detail?.subscription,activePlan=detail?.plan;
  return <div><h1 className="phase-title">{l("subscription")}</h1>
-  <Select title={l("chooseClinic")} value={selected} change={setSelected}
-    options={data.clinics.map((c:any)=>({id:c.id,label:c.displayName}))}/>
-  {detail?<div>
-    <section className="card panel">
-      <div className="phase-row"><h2>{detail.clinic.displayName}</h2><Status value={detail.effectiveStatus} l={l}/></div>
-      <p>{l("plan")}: <strong>{activePlan?.label||"—"}</strong> · {l(activePlan?.billingPeriod||"")}</p>
-      <p>{l("price")}: {currency(activePlan?.priceAfn)}</p>
-      <p>{l("trial")}: {short(current?.trialEndsAt)} · {l("grace")}: {activePlan?.graceDays??"—"}</p>
-      {current?.currentPeriodEndsAt&&<p>{l("nextAction")}: {short(current.currentPeriodEndsAt)}</p>}
-      <InlineAlert>{l("noPayment")}</InlineAlert>
-    </section>
-    <section className="card panel"><h2>{l("changePlan")} / {l("payment")}</h2>
-      <p className="muted">{l("preview")}</p>
-      <PlanCards plans={published?.plans||[]} selected={plan} onSelect={setPlan}/>
-      {picked&&<InlineAlert>{picked.label} · {currency(picked.priceAfn)} · {l(picked.billingPeriod)}</InlineAlert>}
-      <form className="phase-form" onSubmit={requestPay}>
-        <Input title={l("reference")} value={reference} change={setReference} required/>
-        <button className="btn btn-primary" disabled={!picked||busy||detail.invoices?.some((i:any)=>i.status==="awaiting")}>
-          {l("requestPayment")}</button>
-      </form>
-    </section>
-    <section className="card panel"><h2>{l("payments")}</h2>
-      {detail.invoices?.length?<Rows>{detail.invoices.map((inv:any)=>
-        <div className="phase-row phase-list-item" key={inv.id}>
-          <div><strong>{currency(inv.amountAfn)}</strong><p className="muted">{short(inv.createdAt)} · <bdi>{inv.evidenceReference}</bdi></p></div>
-          <Status value={inv.status} l={l}/>
-        </div>)}</Rows>:<Empty>{l("noRecords")}</Empty>}
-    </section>
-    {failure&&<Alert message={failure}/>}
-    {message&&<Alert message={message} ok/>}
-  </div>:<InlineAlert>{l("loading")}</InlineAlert>}
+  <Select title={l("chooseClinic")} value={selected} change={setSelected} options={data.clinics.map((c:any)=>({id:c.id,label:c.displayName}))}/>
+  {failure?<Alert message={failure}/>:detail?<><section className="card panel">
+   <div className="phase-row"><h2>{detail.clinic.displayName}</h2><Status value={detail.effectiveStatus} l={l}/></div>
+   <p>{l("plan")}: <strong>{activePlan?.label||"—"}</strong> · {l(activePlan?.billingPeriod||"")}</p>
+   <p>{at.staff}: {activePlan?.staffLimit??"—"} · {at.branches}: {activePlan?.branchLimit??"—"}</p>
+   {current?.currentPeriodEndsAt&&<p>{at.period}: {short(current.currentPeriodEndsAt)}</p>}<InlineAlert>{at.noPayment}</InlineAlert>
+  </section><section className="card panel"><h2>{at.historical}</h2>
+   {detail.invoices?.length?<Rows>{detail.invoices.map((inv:any)=><div className="phase-row phase-list-item" key={inv.id}><div><strong>{currency(inv.amountAfn)}</strong><p className="muted">{short(inv.createdAt)} · <bdi>{inv.evidenceReference}</bdi></p></div><Status value={inv.status} l={l}/></div>)}</Rows>:<Empty>{l("noRecords")}</Empty>}
+  </section></>:<InlineAlert>{l("loading")}</InlineAlert>}
  </div>;
 }
 function AdminClinics(){
@@ -1207,62 +1167,23 @@ function AdminPlans(){
  </div>;
 }
 function AdminSubscriptions(){
- const l=useText();
+ const l=useText(),{locale}=usePreferences(),at=activationText[locale as OwnerLocale];
  const {data:subs,error,refresh}=useResource("/admin/subscriptions");
- const {data:payments,refresh:reload}=useResource("/admin/invoices");
- const [status,setStatus]=useState("trialing");
- const [reason,setReason]=useState(""),[confirmation,setConfirmation]=useState("");
- const [busy,setBusy]=useState(false),[failure,setFailure]=useState(""),[message,setMessage]=useState("");
- async function decide(id:string,action:string){
-  setBusy(true);setFailure("");setMessage("");
-  try{
-    await send("/admin/invoices/"+id+"/decision","POST",{action,reason,confirmation});
-    reload();refresh();setMessage(l("success"));setReason("");setConfirmation("");
-  }catch(e){setFailure((e as Error).message);}finally{setBusy(false);}
- }
+ const {data:payments}=useResource("/admin/invoices");
+ const [status,setStatus]=useState("active");
  if(error)return <DataError message={error} retry={refresh}/>;
- return <div><h1 className="phase-title">{l("titleSubs")}</h1>
-  <div className="phase-tabs" role="tablist" aria-label={l("status")}>
-    {["trialing","active","grace","expired","cancelled"].map(s=><button key={s} role="tab" aria-selected={status===s}
-      className={status===s?"current":""} onClick={()=>setStatus(s)}>{l(s==="grace"?"graceState":s)}</button>)}
-  </div>
-  <section className="card panel"><h2>{l("subscriptions")}</h2>
-    {!subs?<InlineAlert>{l("loading")}</InlineAlert>:subs.subscriptions?.filter((x:any)=>x.effectiveStatus===status).length?
-      <Rows>{subs.subscriptions.filter((x:any)=>x.effectiveStatus===status).map((s:any)=>
-        <a href={"/admin/clinics/"+s.clinicId} className="phase-row phase-list-item" key={s.clinicId}>
-          <div><strong>{s.clinicName}</strong><p className="muted">{short(s.trialEndsAt||s.currentPeriodEndsAt)}</p></div>
-          <Status value={s.effectiveStatus} l={l}/>
-        </a>)}</Rows>:<Empty>{l("noRecords")}</Empty>}
-  </section>
-  <section className="card panel"><h2>{l("payments")}</h2>
-    {!payments?<InlineAlert>{l("loading")}</InlineAlert>:!payments.invoices?.length?<Empty>{l("noRecords")}</Empty>:
-      <Rows>{payments.invoices.map((i:any)=><div key={i.id} className="phase-payment-item">
-        <div className="phase-row">
-          <div><strong>{i.clinicName}</strong> · {currency(i.amountAfn)}
-            <p className="muted">{short(i.createdAt)} · <bdi>{i.evidenceReference}</bdi></p></div>
-          <Status value={i.status} l={l}/>
-        </div>
-        {i.status==="awaiting"&&<div className="phase-form">
-          <Input title={l("reason")} value={reason} change={setReason} required/>
-          <Input title={l("confirmReference")} value={confirmation} change={setConfirmation}/>
-          <div className="phase-actions">
-            <button className="btn btn-primary" onClick={()=>decide(i.id,"confirm")}
-              disabled={busy||reason.trim().length<5||confirmation!==i.evidenceReference}>{l("verifyPayment")}</button>
-            <button className="btn btn-secondary" onClick={()=>decide(i.id,"reject")}
-              disabled={busy||reason.trim().length<5}>{l("rejectPayment")}</button>
-          </div>
-        </div>}
-      </div>)}</Rows>}
-  </section>
-  {message&&<Alert message={message} ok/>}{failure&&<Alert message={failure}/>}
+ return <div><h1 className="phase-title">{at.subscription}</h1><InlineAlert>{at.noPayment}</InlineAlert>
+ <div className="phase-tabs" role="tablist" aria-label={l("status")}>{["trialing","active","grace","expired","cancelled"].map(s=><button key={s} role="tab" aria-selected={status===s} className={status===s?"current":""} onClick={()=>setStatus(s)}>{l(s==="grace"?"graceState":s)}</button>)}</div>
+ <section className="card panel"><h2>{l("subscriptions")}</h2>{!subs?<InlineAlert>{l("loading")}</InlineAlert>:subs.subscriptions?.filter((x:any)=>x.effectiveStatus===status).length?<Rows>{subs.subscriptions.filter((x:any)=>x.effectiveStatus===status).map((s:any)=><a href={"/admin/clinics/"+s.clinicId} className="phase-row phase-list-item" key={s.clinicId}><div><strong>{s.clinicName}</strong><p className="muted">{short(s.trialEndsAt||s.currentPeriodEndsAt)}</p></div><Status value={s.effectiveStatus} l={l}/></a>)}</Rows>:<Empty>{l("noRecords")}</Empty>}</section>
+ <section className="card panel"><h2>{at.historical}</h2>{!payments?<InlineAlert>{l("loading")}</InlineAlert>:!payments.invoices?.length?<Empty>{l("noRecords")}</Empty>:<Rows>{payments.invoices.map((i:any)=><div key={i.id} className="phase-payment-item"><div className="phase-row"><div><strong>{i.clinicName}</strong> · {currency(i.amountAfn)}<p className="muted">{short(i.createdAt)} · <bdi>{i.evidenceReference}</bdi></p></div><Status value={i.status} l={l}/></div></div>)}</Rows>}</section>
  </div>;
 }
 export function PublicPlans({mode="pricing"}:{mode?:"pricing"|"for-clinics"}){
- const l=useText();
+ const l=useText(),{locale}=usePreferences(),at=activationText[locale as OwnerLocale];
  const {data,error,refresh}=useResource("/public/plans");
  return <div className="page-narrow phase-pricing"><h1>{mode==="pricing"?l("plans"):l("clinic")}</h1>
-  <p className="lead">{l("features")}</p>
-  {error?<DataError message={error} retry={refresh}/>:data?<PlanCards readonly plans={data.plans||[]} selected="" onSelect={()=>{}}/>:
+  <p className="lead">{at.catalog} · {at.noCharge}</p>
+  {error?<DataError message={error} retry={refresh}/>:data?<div className="phase-plan-cards">{data.plans?.length?data.plans.map((p:any)=><section className="card phase-plan-card" key={p.id}><strong>{p.label} · {p.billingPeriod==="annual"?at.annual:at.monthly}</strong><span>{at.staff}: {p.staffLimit} · {at.branches}: {p.branchLimit}</span><small>{at.noCharge}</small></section>):<InlineAlert>{at.noPlans}</InlineAlert>}</div>:
     <InlineAlert>{l("loading")}</InlineAlert>}
   <p className="phase-actions"><a href="/clinic/signup" className="btn btn-primary">{l("newClinic")}</a>
    <a href="/clinic/login" className="btn btn-secondary">{l("continue")}</a></p>

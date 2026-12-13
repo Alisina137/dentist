@@ -1,12 +1,13 @@
 import React,{useEffect,useMemo,useRef,useState} from "react";
 import {ActivityIndicator,Alert,AppState,Pressable,StyleSheet,Text,TextInput,View} from "react-native";
+import {activationText} from "./owner-application-model";
 import {PatientIcon,type PatientIconName} from "./patient-icons";
 import {clinicDraftErrors,type ClinicDraft,type NativeClinicSpace} from "./native-clinic-model";
 import type {Phase20Request} from "./native-clinic-phase20";
 import {
  accountIdentity,canEditClinic,canSeeDeliveries,clinicUpdatePayload,
- deliverySummary,parseClinicSettings,parseDeliveries,parsePaymentReceipt,
- parsePlans,parseSessions,paymentPayload,savedPreferences,shortenDate,
+ deliverySummary,parseClinicSettings,parseDeliveries,
+ parsePlans,parseSessions,savedPreferences,shortenDate,
  type Calendar,type ClinicSettings,type Deliveries,type Identity,
  type Language,type Plan,type SessionRow
 } from "./native-clinic-phase27-model";
@@ -414,21 +415,6 @@ export function NativeClinicPhase27({clinic,locale,request,onLocaleChange,
   ]);
  };
  const pendingInvoice=details?.invoices.some(x=>x.status==="awaiting")||false;
- const chosen=plans?.find(x=>x.id===selectedPlan)||
-  plans?.find(x=>x.id===details?.plan?.id)||plans?.[0]||null;
- const requestPayment=()=>{
-  if(!owner||!details||!plans||!chosen||pendingInvoice)return;
-  const payload=paymentPayload(chosen.id,evidence,plans);
-  if(!payload){setError(t.referenceInvalid);return}
-  Alert.alert(t.requestPayment,t.paymentWarning+"\n"+chosen.label+
-   " · "+chosen.priceAfn+" AFN",[
-   {text:t.cancel,style:"cancel"},
-   {text:t.confirm,onPress:()=>{void mutate(endpoint+"/subscription/request",
-    "POST",payload,
-    raw=>parsePaymentReceipt(raw,chosen)!==null,
-    ()=>{setEvidence("");},t.receiptSaved)}}
-  ]);
- };
  const revokeAll=()=>{
   if(!ack||reason.trim().length<5||reason.trim().length>300||busy)return;
   Alert.alert(t.confirmRevoke,t.confirmRevokeBody,[
@@ -623,7 +609,7 @@ export function NativeClinicPhase27({clinic,locale,request,onLocaleChange,
       {details.subscription===null?<Text style={styles.warning}>{t.noSubscription}</Text>:
        <View style={styles.stack}>
         <Text style={styles.planName}>{details.plan?.label||t.notAvailable}</Text>
-        <Pair name={t.price} value={(details.plan?.priceAfn??0)+" AFN"}/>
+        <Text style={styles.hint}>{activationText[locale].noCharge}</Text>
         <Pair name={t.staffLimit} value={String(details.plan?.staffLimit??"—")}/>
         <Pair name={t.branches} value={String(details.plan?.branchLimit??"—")}/>
         <Pair name={t.trialEnds} value={dateShort(details.subscription.trialEndsAt)}/>
@@ -632,7 +618,7 @@ export function NativeClinicPhase27({clinic,locale,request,onLocaleChange,
        </View>}
      </View>}
    </Card>
-   <Card title={t.invoices} subtitle={t.paymentWarning}>
+   <Card title={activationText[locale].historical} subtitle={activationText[locale].noPayment}>
     {!statusOf("clinic")||!details?<Text style={styles.hint}>{showState(loads.clinic,t)}</Text>:
      <View style={styles.stack}>
       {details.invoices.length===0?<Text style={styles.empty}>{t.noInvoices}</Text>:
@@ -643,22 +629,9 @@ export function NativeClinicPhase27({clinic,locale,request,onLocaleChange,
           row.status==="approved"?"green":"red"}/></View>
         <Text style={styles.hint}>{dateShort(row.createdAt)}</Text>
        </View>)}
-      {pendingInvoice&&<Text style={styles.warning}>{t.invoicePending}</Text>}
+      
      </View>}
    </Card>
-   {details&&statusOf("plans")&&plans&&details.subscription&&<Card
-    title={t.requestPayment} subtitle={t.paymentWarning}>
-    <Text style={styles.label}>{t.selectPlan}</Text>
-    <Chips value={chosen?.id||""} disabled={inputDisabled||pendingInvoice}
-     items={plans.filter(p=>p.active).map(p=>({
-      id:p.id,label:p.label+" · "+p.priceAfn+" AFN / "+p.billingPeriod}))}
-     onChange={setSelectedPlan}/>
-    <Field label={t.evidence} max={160} value={evidence}
-     onChange={setEvidence}/>
-    <Btn text={t.requestPayment} icon="file"
-     disabled={inputDisabled||pendingInvoice||!chosen||
-      !paymentPayload(chosen.id,evidence,plans)} onPress={requestPayment}/>
-   </Card>}
   </View>}
   {panel==="security"&&<View style={styles.stack}>
    <Card title={t.security} subtitle={t.securityInfo}>

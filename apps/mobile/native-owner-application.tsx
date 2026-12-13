@@ -1,19 +1,21 @@
 import React,{useCallback,useEffect,useRef,useState} from "react";
 import {Pressable,Text,TextInput,View,StyleSheet} from "react-native";
 import {pickClinicEvidence,evidenceBase64,discardEvidence} from "./native-clinic-evidence";
-import {blankOwnerDetails,ownerFields,ownerText,ownerState,type OwnerDetails,type OwnerApplication,type OwnerView,type OwnerLocale} from "./owner-application-model";
+import {activationText,blankOwnerDetails,ownerFields,ownerText,ownerState,type OwnerDetails,type OwnerApplication,type OwnerView,type OwnerLocale} from "./owner-application-model";
 type Method="GET"|"POST"|"PUT"|"DELETE";
 type Request=<T>(path:string,method?:Method,body?:unknown)=>Promise<T>;
 const root="/v1/owner-applications";
-export function NativeOwnerApplication({locale,request}:{locale:OwnerLocale;request:Request}){
+export function NativeOwnerApplication({locale,request,onOpenClinic}:{locale:OwnerLocale;request:Request;onOpenClinic?:(clinicId:string)=>Promise<void>}){
  const t=ownerText[locale],rtl=locale!=="en",align=rtl?"right":"left";
  const [data,setData]=useState<OwnerView|null>(null),[form,setForm]=useState<OwnerDetails>({...blankOwnerDetails}),[dirty,setDirty]=useState(false),[attested,setAttested]=useState(false),[busy,setBusy]=useState(true),[error,setError]=useState(false),[notice,setNotice]=useState("");
  const gen=useRef(0);
+ const [plan,setPlan]=useState(""),[accepted,setAccepted]=useState(false);
+ const at=activationText[locale];
  const load=useCallback(async()=>{const n=++gen.current;setBusy(true);setError(false);try{
   const list=await request<{applications:OwnerApplication[]}>(root);
   const first=list.applications.find(x=>["draft","submitted","needs_info","approved_pending_plan"].includes(x.state))||list.applications[0];
   const next=first?await request<OwnerView>(root+"/"+first.id):null;
-  if(n!==gen.current)return;setData(next);setForm({...blankOwnerDetails,...next?.application.details});setDirty(false);setAttested(false);
+  if(n!==gen.current)return;setData(next);setForm({...blankOwnerDetails,...next?.application.details});setDirty(false);setAttested(false);setPlan("");setAccepted(false);
  }catch{if(n===gen.current){setError(true);setData(null)}}finally{if(n===gen.current)setBusy(false)}},[request]);
  useEffect(()=>{void load();return()=>{gen.current++}},[load]);
  const a=data?.application,editable=a?.state==="draft"||a?.state==="needs_info";
@@ -24,7 +26,9 @@ export function NativeOwnerApplication({locale,request}:{locale:OwnerLocale;requ
  <Text accessibilityRole="header" style={[s.title,{textAlign:align}]}>{t.title}</Text>{line(t.intro)}{line(t.reviewOnly)}
  {busy&&line(t.loading)}{error&&<Text accessibilityRole="alert" style={s.error}>{t.error}</Text>}{notice!==""&&line(notice)}
  {!a&&!busy&&!error&&button(t.create,()=>void act(()=>request(root,"POST",{})))}
- {a&&<>{line(ownerState(locale,a.state))}{line(t.approval)}
+ {a&&<>{line(ownerState(locale,a.state))}{line(a.state==="activated"?at.done:t.approval)}
+ {a.state==="approved_pending_plan"&&<View style={{gap:10}}><Text style={s.title}>{at.choose}</Text>{line(at.intro)}{!data?.plans?.length?line(at.noPlans):<>{data.plans.map(p=><Pressable key={p.id} accessibilityRole="radio" accessibilityState={{checked:plan===p.id,disabled:busy}} disabled={busy} onPress={()=>{setPlan(p.id);setAccepted(false)}} style={[s.chip,plan===p.id&&s.selected]}>{line(p.label+" · "+at[p.billingPeriod])}{line(at.staff+": "+p.staffLimit+" · "+at.branches+": "+p.branchLimit)}{line(at.noCharge)}</Pressable>)}<Pressable accessibilityRole="checkbox" accessibilityState={{checked:accepted,disabled:busy||!plan}} disabled={busy||!plan} onPress={()=>setAccepted(v=>!v)}>{line((accepted?"☑ ":"☐ ")+at.accept)}</Pressable>{button(at.activate,()=>void act(()=>request(root+"/"+a.id+"/activate","POST",{revision:a.revision,planVersionId:plan,idempotencyKey:a.id+":"+plan,accepted:true}),at.done),busy||!plan||!accepted)}</>}</View>}
+ {a.state==="activated"&&data?.activation&&<View style={{gap:8}}>{line(data.activation.clinicName)}{line(data.activation.planLabel+" · "+at[data.activation.billingPeriod])}{line(at.period+": "+new Intl.DateTimeFormat(locale,{dateStyle:"medium",timeZone:"Asia/Kabul"}).format(new Date(data.activation.periodEndsAt)))}{onOpenClinic&&button(at.open,()=>{setError(false);setBusy(true);void onOpenClinic(data.activation!.clinicId).catch(()=>setError(true)).finally(()=>setBusy(false))},busy)}</View>}
  {ownerFields.map(k=><View key={k} style={{gap:5}}><Text style={[s.label,{textAlign:align}]}>{t[k]}</Text>{k==="clinicType"?<View style={{flexDirection:rtl?"row-reverse":"row",flexWrap:"wrap",gap:6}}>{(["solo","office","specialty"] as const).map(v=><Pressable key={v} accessibilityRole="radio" accessibilityState={{checked:form[k]===v,disabled:!editable||busy}} disabled={!editable||busy} onPress={()=>{setForm({...form,[k]:v});setDirty(true)}} style={[s.chip,form[k]===v&&s.selected]}><Text>{t[v]}</Text></Pressable>)}</View>:<TextInput accessibilityLabel={t[k]} editable={Boolean(editable&&!busy)} style={[s.input,{textAlign:align}]} value={form[k]} onChangeText={v=>{setForm({...form,[k]:v});setDirty(true)}} maxLength={k==="address"?250:k==="email"?160:120} autoCapitalize={k==="email"?"none":"sentences"}/>}</View>)}
  {editable&&button(t.save,()=>void act(()=>request(root+"/"+a.id,"PUT",{revision:a.revision,details:form}),t.saved),busy)}
  {line(t.license)}{data?.documents.map(d=><View key={d.id} style={{gap:4}}>{line(d.fileName)}{a.state==="draft"&&button(t.remove,()=>void act(()=>request(root+"/"+a.id+"/evidence/"+d.id,"DELETE",{revision:a.revision})),busy||dirty)}</View>)}

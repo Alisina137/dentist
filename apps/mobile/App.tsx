@@ -1485,7 +1485,7 @@ function PatientApp({onChangeWorkspace}:{onChangeWorkspace:()=>void}){
      </Pressable>}
      {accountSection==="overview"?<AccountHub ui={ui} account={native.account}
       onSection={setAccountSection} onAppointments={()=>select("appointments")} onExplore={()=>select("explore")}/>:
-      accountSection==="ownership"?(native.account?<NativeOwnerApplication locale={locale} request={native.request}/>:<CTA label={ownerText[locale].login} onPress={()=>setAccountSection("profile")}/>):
+      accountSection==="ownership"?(native.account?<NativeOwnerApplication locale={locale} request={native.request} onOpenClinic={async()=>{await native.switchWorkspace();onChangeWorkspace()}}/>:<CTA label={ownerText[locale].login} onPress={()=>setAccountSection("profile")}/>):
        accountSection==="reviews"?<NativeReviews locale={locale}/>:
       accountSection==="family"?<NativeFamilyManager locale={locale}/>:
       accountSection==="records"?<NativeReleasedRecords locale={locale} calendar={calendar}/>:

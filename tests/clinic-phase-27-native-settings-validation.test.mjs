@@ -151,9 +151,10 @@ test("C27-06 integration: account uses actual APIs, all-device revoke, server-ve
  assert.match(ui,/\/v1\/team\/sessions/);
  assert.match(ui,/\/v1\/team\/sessions\/revoke/);
  assert.match(ui,/\/v1\/booking\/clinics\//);
- assert.match(ui,/\/subscription\/request/);
+ assert.doesNotMatch(ui,/\/subscription\/request/);
+ assert.match(ui,/activationText\[locale\]\.historical/);
  assert.match(ui,/clinicUpdatePayload/);
- assert.match(ui,/parsePaymentReceipt/);
+ assert.doesNotMatch(ui,/parsePaymentReceipt/);
  assert.match(ui,/AppState.addEventListener/);
  assert.match(ui,/Promise\.allSettled/);
  assert.match(ui,/\.abort\(\)/);
