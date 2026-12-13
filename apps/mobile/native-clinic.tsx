@@ -1,4 +1,5 @@
 import {NativeOwnerApplication} from "./native-owner-application";
+import {NativeStaffFirstLogin,activationCopy,staffLoginEmail} from "./native-staff-first-login";
 import React,{useCallback,useEffect,useRef,useState} from "react";
 import {ActivityIndicator,Alert,AppState,Linking,Pressable,ScrollView,StatusBar,StyleSheet,
  Text,TextInput,View,useWindowDimensions} from "react-native";
@@ -313,6 +314,7 @@ export function NativeClinicApp({onChangeWorkspace}:{onChangeWorkspace:()=>void}
  const tokenRef=useRef<string|null>(null),generation=useRef(0);
  const [context,setContext]=useState<NativeClinicContext|null>(null);
  const [authScreen,setAuthScreen]=useState<AuthScreen>("signin");
+ const [firstLogin,setFirstLogin]=useState(false);const activation=activationCopy[locale];
  const [pendingMfa,setPendingMfa]=useState<PendingMfa|null>(null);
  const [mfaMethod,setMfaMethod]=useState<NativeMfaMethod>("totp");
  const [mfaCode,setMfaCode]=useState("");
@@ -493,7 +495,7 @@ export function NativeClinicApp({onChangeWorkspace}:{onChangeWorkspace:()=>void}
    if(!await clearSession())throw new ApiError(0,"SECURE_STORAGE_UNAVAILABLE");
    const id=generation.current;
    const signed=await nativeMfaRequest<unknown>(
-    API,"/api/auth/sign-in/email",{email:email.trim().toLowerCase(),
+    API,"/api/auth/sign-in/email",{email:staffLoginEmail(email),
      password,rememberMe:false});
    if(id!==generation.current)throw new ApiError(401,"SESSION_CHANGED");
    const pending=parseMfaRedirect(signed.data);
@@ -712,18 +714,19 @@ export function NativeClinicApp({onChangeWorkspace}:{onChangeWorkspace:()=>void}
      <Action text={t.mfaCancel} secondary disabled={busy}
       onPress={()=>{void cancelMfa()}}/>
      <Text style={st.caption}>{t.mfaHelp}</Text>
-    </Card>:<Card>
+    </Card>:firstLogin?<Card><NativeStaffFirstLogin locale={locale} api={API} onCancel={()=>setFirstLogin(false)} onSuccess={username=>{setFirstLogin(false);setAuthScreen("signin");setEmail(username);setPassword("");setError("");setMessage(activation.success)}}/></Card>:<Card>
      <SwitchChips value={authScreen} onChange={setAuthScreen} items={[
       {value:"signin",label:t.signin},{value:"signup",label:t.signup}]}/>
      <SectionTitle text={authScreen==="signin"?t.signin:t.signup} hint={t.authHelp}/>
      {authScreen==="signup"&&<Input label={t.name} value={name} onChange={setName}/>}
-     <Input label={t.email} value={email} onChange={setEmail} keyboardType="email-address"/>
+     <Input label={authScreen==="signin"?activation.login:t.email} value={email} onChange={setEmail} keyboardType="email-address"/>
      <Input label={t.password} value={password} onChange={setPassword} secret/>
      {authScreen==="signup"&&<Text style={st.caption}>{t.signupHint}</Text>}
      {error!==""&&<Text style={st.error} accessibilityRole="alert">{error}</Text>}
      {message!==""&&<Text style={st.success}>{message}</Text>}
      <Action text={busy?t.checking:authScreen==="signin"?t.signin:t.signup}
       onPress={()=>{void (authScreen==="signin"?signIn():signUp())}} disabled={busy}/>
+     {authScreen==="signin"&&<Action text={activation.title} secondary onPress={()=>{setPassword("");setMessage("");setError("");setFirstLogin(true)}} disabled={busy}/> }
     </Card>}
     <View style={st.note}><PatientIcon name="shield" size={18} color="#1d7399"/>
      <Text style={st.noteText}>{t.privacy}</Text></View>
