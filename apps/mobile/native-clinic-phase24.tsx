@@ -1,3 +1,4 @@
+import {NativeStaffProvisioning} from "./native-staff-provisioning";
 import React,{useEffect,useMemo,useRef,useState} from "react";
 import {ActivityIndicator,Alert,AppState,Pressable,StyleSheet,Text,TextInput,View} from "react-native";
 import {PatientIcon,type PatientIconName} from "./patient-icons";
@@ -717,17 +718,7 @@ export function NativeClinicPhase24({clinic,locale,request,mfa,onOpenWeb}:Props)
    </Block>
   </View>}
   {manager&&section==="invites"&&<View style={s.stack}>
-   <Block title={t.inviteTitle} hint={t.inviteHint}>
-    <Field title={t.inviteEmail} value={inviteEmail} keyboard="email-address"
-     onChange={x=>{setInviteEmail(x);setError("")}}/>
-    <Text style={s.fieldTitle}>{t.inviteRole}</Text>
-    <Choice value={inviteRole} onChange={setInviteRole}
-     items={candidateRoles.map(role=>({id:role,label:t[role]}))}/>
-    <Text style={s.caption}>{t.lockedHint}</Text>
-    <Button title={t.sendInvite} icon="plus" onPress={confirmInvite}
-     disabled={!mfa||busy||uncertain||!inviteEmailValid(inviteEmail)||
-      !staffCanAssign(clinic.role,inviteRole)}/>
-   </Block>
+   <NativeStaffProvisioning key={clinic.clinicId} clinicId={clinic.clinicId} locale={locale} mfa={mfa} request={request}/>
    <Block title={t.invitationList} hint={t.resendHint}>
     {inviteState==="loading"?<ActivityIndicator color="#195b93"/>:
      inviteState!=="ready"?<Text style={s.warning}>{t.unavailable}</Text>:
@@ -738,10 +729,9 @@ export function NativeClinicPhase24({clinic,locale,request,mfa,onOpenWeb}:Props)
        {t.expires}: {dateShort(inv.expiresAt)}</Text>
       <Text style={s.caption}>{t.sent}: {inv.sentAt?
        dateShort(inv.sentAt):t.notSent}</Text>
-      {(inv.status==="pending"||inv.status==="expired")&&mfa&&staffCanAssign(clinic.role,inv.role)&&
+      {inv.status==="pending"&&mfa&&staffCanAssign(clinic.role,inv.role)&&
        <View style={s.actions}>
-        <Button title={t.resend} quiet disabled={busy||uncertain}
-         onPress={()=>confirmResend(inv)}/>
+
         {inv.status==="pending"&&<Button title={t.revokeInvite} danger disabled={busy||uncertain}
          onPress={()=>startAction("invite-revoke",null,inv)}/>}
        </View>}

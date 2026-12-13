@@ -1,6 +1,7 @@
 "use client";
 import React, { useEffect, useState, useRef, type FormEvent, type ReactNode } from "react";
 import { authClient, InlineAlert, usePreferences, AdminMfaSetup, LocaleControls, CareIcon, type CareIconName } from "./index";
+import {StaffProvisioning} from "./staff-provisioning";
 import { ClinicOperationsOverview } from "./clinic-operations-dashboard";
 import { Phase02Portal } from "./phase02";
 import {usePersistentClinicShell,useClinicWorkspaceSession} from "./clinic-shell-context";
@@ -601,7 +602,7 @@ function TeamHub({ctx,space}:{ctx:Context,space:Space}){
   <div id="clinic-phase13-staff-content" role="tabpanel" aria-label={t(tab)}>
    {tab==="team"?<TeamList space={space} onInvite={()=>choose("invitations")}/>:
     tab==="dentists"?<DentistList space={space} onInvite={()=>choose("invitations")}/>:
-    <Invitations space={space} ctx={ctx}/>}
+    <><StaffProvisioning key={space.clinicId} clinicId={space.clinicId} mfa={ctx.mfaEnabled} request={api}/>{!ctx.mfaEnabled&&<AdminMfaSetup home={"/clinic/staff?clinic="+encodeURIComponent(space.clinicId)+"&tab=invitations"}/>}</>}
   </div>
  </div>;
 }

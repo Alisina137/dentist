@@ -91,5 +91,37 @@ try{
  ok(await applicantCall("/v1/clinics/"+clinic,"GET",undefined,owner),403);
  assert.equal((await ctx(owner)).length,0);
  await sqlClient`UPDATE clinic_memberships SET status='active' WHERE id=${member.id}`;
+ const provisioning="/v1/team/clinics/"+clinic+"/provisioning";
+ ok(await applicantCall(provisioning,"POST",{name:"Pending staff",role:"dentist"},owner),403);
+ const setup=await call("/api/auth/two-factor/enable","POST",{password,method:"totp"},owner.cookie,patientOrigin);
+ const uri=ok(setup,200).totpURI;assert.ok(uri);
+ const factor=await call("/api/auth/two-factor/verify-totp","POST",{code:totp(uri)},cookie(setup)||owner.cookie,patientOrigin);ok(factor,200);
+ const challenge=await call("/api/auth/sign-in/email","POST",{email:owner.email,password},"",patientOrigin);ok(challenge,200);
+ const signed=await call("/api/auth/two-factor/verify-totp","POST",{code:totp(uri),trustDevice:false},cookie(challenge),patientOrigin);ok(signed,200);
+ const token=signed.headers.get("set-auth-token");assert.ok(token);
+ const mfaOwner={...owner,cookie:cookie(signed),bearer:token};
+ ok(await applicantCall(provisioning,"POST",{name:"Invalid role",role:"owner"},mfaOwner),403);
+ ok(await applicantCall(provisioning,"POST",{name:"Not allowed",role:"manager"},mfaOwner),403);
+ ok(await applicantCall(provisioning,"POST",{name:"Invalid field",role:"assistant",clinicId:clinic},mfaOwner),422);
+ ok(await applicantCall(provisioning,"POST",{name:"No permission",role:"assistant"},reception),403);
+ ok(await applicantCall(provisioning,"GET",undefined,unrelated),404);
+ const issued=ok(await applicantCall(provisioning,"POST",{name:"Synthetic new staff",role:"assistant"},mfaOwner),201).credential;
+ assert.ok(issued.temporaryUsername.startsWith("staff-"));assert.ok(issued.temporaryPassword.length>=20);
+ const [stored]=await sqlClient`SELECT c.temporary_password_hash,c.state,c.user_id,m.status,u.email_verified,
+ (SELECT count(*) FROM auth_accounts WHERE user_id=c.user_id) AS accounts,(SELECT count(*) FROM auth_sessions WHERE user_id=c.user_id) AS sessions
+ FROM clinic_staff_credentials c JOIN clinic_memberships m ON m.id=c.membership_id JOIN auth_users u ON u.id=c.user_id WHERE c.id=${issued.id}`;
+ assert.equal(stored.state,"pending");assert.equal(stored.status,"suspended");assert.equal(stored.email_verified,false);assert.equal(Number(stored.accounts),0);assert.equal(Number(stored.sessions),0);
+ assert.match(stored.temporary_password_hash,/^scrypt:v1:/);assert.ok(!stored.temporary_password_hash.includes(issued.temporaryPassword));
+ const listing=ok(await applicantCall(provisioning,"GET",undefined,mfaOwner),200);assert.ok(listing.credentials.some((x:any)=>x.id===issued.id));
+ assert.ok(!JSON.stringify(listing).includes(issued.temporaryPassword));assert.ok(!JSON.stringify(listing).includes(issued.temporaryUsername));assert.ok(!JSON.stringify(listing).includes("scrypt:"));
+ ok(await applicantCall("/v1/team/clinics/"+clinic+"/staff/"+issued.membershipId+"/status","POST",{action:"reactivate",reason:"Attempt bypass first login"},mfaOwner),409);
+ const rotated=ok(await applicantCall(provisioning+"/"+issued.membershipId+"/reissue","POST",{},mfaOwner),201).credential;
+ assert.notEqual(rotated.temporaryPassword,issued.temporaryPassword);assert.notEqual(rotated.temporaryUsername,issued.temporaryUsername);
+ const [revoked]=await sqlClient`SELECT state FROM clinic_staff_credentials WHERE id=${issued.id}`;assert.equal(revoked.state,"revoked");
+ ok(await applicantCall(provisioning+"/"+issued.membershipId+"/revoke","POST",{},mfaOwner),200);
+ const [final]=await sqlClient`SELECT status FROM clinic_memberships WHERE id=${issued.membershipId}`;assert.equal(final.status,"revoked");
+ ok(await applicantCall(provisioning+"/"+issued.membershipId+"/reissue","POST",{},mfaOwner),409);
+ ok(await applicantCall("/v1/team/clinics/"+clinic+"/invitations","POST",{email:unrelated.email,role:"dentist"},mfaOwner),409);
+ console.log("PH41 staff provisioning HTTP suite passed: owner MFA, hashed temporary credentials, suspended membership, rotation, revocation and bypass denial");
  console.log("PH40 strict role HTTP suite passed: six-role canonical grants, legacy denial, unverified clinician denial, owner membership, tenant isolation, support retirement");
 }finally{await sqlClient.end()}
