@@ -1,3 +1,4 @@
+import {canPerformCashierDuties} from "./role-policy.js";
 import {Router,type Request,type Response,type NextFunction} from "express";
 import {createHash,randomUUID} from "node:crypto";
 import {eq} from "drizzle-orm";
@@ -57,7 +58,7 @@ function period(req:StaffRequest){
 }
 async function access(req:StaffRequest,kind:"read"|"write"|"void"|"summary"="read"){
  const context=await scope(req,cid(req));
- if(!["owner","manager","cashier"].includes(context.role))fail(403,"EXPENSE_ROLE_DENIED");
+ if(!["owner","manager"].includes(context.role)&&!canPerformCashierDuties(context.role))fail(403,"EXPENSE_ROLE_DENIED");
  if(kind==="void"&&!["owner","manager"].includes(context.role))fail(403,"EXPENSE_VOID_DENIED");
  if(kind==="write"||kind==="void"){
   if(context.clinic.status==="suspended")fail(403,"CLINIC_SUSPENDED");

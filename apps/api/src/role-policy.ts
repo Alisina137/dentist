@@ -21,7 +21,7 @@ export async function platformGrants(userId:string){
 export async function verifiedClinicalAffiliation(m:{id:string;clinicId:string;userId:string;role:string;status:string;clinicianEnabled:boolean}){
  if(m.status!=="active"||!(m.role==="dentist"||m.role==="owner"&&m.clinicianEnabled||permitsLegacyClinicFixtures()&&m.role==="manager"&&m.clinicianEnabled))return false;
  if(permitsLegacyClinicFixtures())return true;
- const [row]=await sqlClient`SELECT 1 FROM clinic_dentist_drafts WHERE membership_id=${m.id} AND clinic_id=${m.clinicId} AND user_id=${m.userId} AND verification_state='verified'`;
+ const [row]=await sqlClient`SELECT 1 FROM clinic_dentist_drafts d JOIN clinic_dentist_credential_cases c ON c.membership_id=d.membership_id AND c.clinic_id=d.clinic_id WHERE d.membership_id=${m.id} AND d.clinic_id=${m.clinicId} AND d.user_id=${m.userId} AND c.status='verified' AND c.approved_draft_version=d.draft_version AND c.valid_until>=(now() AT TIME ZONE 'Asia/Kabul')::date`;
  return Boolean(row);
 }
 export async function currentSession(userId:string,sessionId:string){
@@ -33,3 +33,5 @@ export async function patientIdentityAllowed(userId:string){
  if(permitsLegacyClinicFixtures())return true;
  const g=await platformGrants(userId);return !g.admin&&!g.support;
 }
+
+export function canPerformCashierDuties(role:string){return role==="receptionist"&&!permitsLegacyClinicFixtures()||role==="cashier"&&permitsLegacyClinicFixtures()}

@@ -1,3 +1,4 @@
+import {canPerformCashierDuties} from "./role-policy.js";
 import {Router,type Request,type Response,type NextFunction} from "express";
 import {sqlClient} from "@dandanlink/db";
 import {parseDashboardDays,platformDashboard} from "./admin-dashboard-data.js";
@@ -35,7 +36,7 @@ export function insightsRouter(){
  router.get("/clinics/:clinicId/report",authStaff,reportTask(async(req,res)=>{
   const clinicId=String(req.params.clinicId);
   const person=await scope(req,clinicId);
-  if(!["owner","manager","cashier"].includes(person.role))opsFail(403,"REPORT_FORBIDDEN");
+  if(!["owner","manager"].includes(person.role)&&!canPerformCashierDuties(person.role))opsFail(403,"REPORT_FORBIDDEN");
   const {from,to}=period(req);
   const [statusRows,dayRows,patients,totalPatients,payments,invoices,expenses]=await Promise.all([
    sqlClient`SELECT status,count(*)::int AS count FROM clinic_appointments

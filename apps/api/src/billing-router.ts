@@ -1,3 +1,4 @@
+import {canPerformCashierDuties} from "./role-policy.js";
 import {Router,type Request,type Response,type NextFunction} from "express";
 import {createHash,randomUUID} from "node:crypto";
 import {eq} from "drizzle-orm";
@@ -39,7 +40,7 @@ function actionKey(v:unknown):string{
 }
 function digest(value:unknown){return createHash("sha256").update(JSON.stringify(value)).digest("hex");}
 const canRead=(role:string)=>["owner","manager","cashier","receptionist"].includes(role);
-const canPost=(role:string)=>["owner","manager","cashier"].includes(role);
+const canPost=(role:string)=>["owner","manager"].includes(role)||canPerformCashierDuties(role);
 const canReverse=(role:string)=>["owner","manager"].includes(role);
 async function access(req:StaffRequest,action:"read"|"invoice"|"post"|"reverse"|"overview"="read"){
  const ctx=await scope(req,cid(req));

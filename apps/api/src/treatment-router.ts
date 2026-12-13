@@ -1,3 +1,4 @@
+import {canPerformCashierDuties} from "./role-policy.js";
 import {Router,type Request,type Response,type NextFunction} from "express";
 import {randomUUID} from "node:crypto";
 import {eq} from "drizzle-orm";
@@ -183,7 +184,7 @@ export function treatmentRouter(){
  // Finance-only projection: intentionally no patient ID, diagnosis, consent or stage notes.
  api.get("/clinics/:clinicId/plans/:planId/estimate",route(async(req,res)=>{
   const ctx=await scope(req,cid(req));
-  if(!["owner","manager","cashier"].includes(ctx.role)&&!clinician(ctx))
+  if(!["owner","manager"].includes(ctx.role)&&!canPerformCashierDuties(ctx.role)&&!clinician(ctx))
    reject(403,"ESTIMATE_ROLE_DENIED");
   const [p]=await sqlClient`SELECT id,clinic_id,clinician_membership_id,version,status FROM clinic_treatment_plans
    WHERE id=${String(req.params.planId)} AND clinic_id=${cid(req)} LIMIT 1`;

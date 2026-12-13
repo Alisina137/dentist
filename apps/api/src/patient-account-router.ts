@@ -1,3 +1,5 @@
+import {patientIdentityAllowed,currentSession} from "./role-policy.js";
+import {permitsLegacyClinicFixtures} from "./legacy-clinic-fixture-policy.js";
 import {randomUUID} from "node:crypto";
 import {Router,type Request,type Response,type NextFunction} from "express";
 import {fromNodeHeaders} from "better-auth/node";
@@ -55,6 +57,8 @@ async function identity(req:PatientRequest,res:Response,next:NextFunction){
  try{
   const session=await auth.api.getSession({headers:fromNodeHeaders(req.headers)});
   if(!session?.user){res.status(401).json({code:"AUTH_REQUIRED"});return;}
+  if(!session.session||!permitsLegacyClinicFixtures()&&!await currentSession(session.user.id,session.session.id)){res.status(401).json({code:"AUTH_REQUIRED"});return;}
+  if(!await patientIdentityAllowed(session.user.id)){res.status(403).json({code:"PLATFORM_WORKSPACE_ONLY"});return;}
   if(session.user.emailVerified!==true){
    res.status(403).json({code:"EMAIL_VERIFICATION_REQUIRED"});return;
   }
