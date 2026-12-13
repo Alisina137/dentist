@@ -1,4 +1,7 @@
 import { Router,type Request,type Response,type NextFunction } from "express";
+import {assistantTasksRouter} from "./assistant-tasks-router.js";
+import {requireAssistantTask,requireAssignedPatient} from "./resource-access.js";
+import {permitsLegacyClinicFixtures} from "./legacy-clinic-fixture-policy.js";
 import { and, asc, desc, eq, gte, ilike, inArray, lt, or } from "drizzle-orm";
 import { db,schema } from "@dandanlink/db";
 import { authStaff, AccessFault,type StaffRequest } from "./staff-access.js";
@@ -28,6 +31,7 @@ export function appointmentsRouter(){
  api.use(authStaff);
  const clinic=Router({mergeParams:true});
  api.use("/clinics/:clinicId",clinic);
+ clinic.use("/appointments/:appointmentId/assistant-tasks",assistantTasksRouter());
  clinic.get("/catalog",wrap(async(req,res)=>{
   const ctx=await appointmentAccess(req,cid(req),"read");
   const [services,resources,providers]=await Promise.all([
@@ -64,6 +68,7 @@ export function appointmentsRouter(){
    eq(schema.clinicPatient.id,patientId)
   )});
   if(!p)fail(404,"PATIENT_NOT_FOUND");
+  if(ctx.role==="dentist"&&!permitsLegacyClinicFixtures())await requireAssignedPatient(ctx,patientId);
   // Phase 23: a dentist must never learn another provider's appointment
   // count through this history endpoint. Scope the query BEFORE LIMIT and
   // count, rather than relying on enriched() filtering after the query.
@@ -109,6 +114,7 @@ export function appointmentsRouter(){
  clinic.get("/slots",wrap(async(req,res)=>{
   const ctx=await appointmentAccess(req,cid(req),"read");
   const providerId=String(req.query.providerId||"");
+  if(ctx.role==="assistant"&&!permitsLegacyClinicFixtures())fail(403,"APPOINTMENT_ROLE_DENIED");
   if(!mayScheduleProvider(ctx,providerId))fail(403,"PROVIDER_SCOPE_DENIED");
   const excludeAppointmentId=typeof req.query.excludeAppointmentId==="string"?
    req.query.excludeAppointmentId:undefined;
@@ -140,6 +146,7 @@ export function appointmentsRouter(){
   const ctx=await appointmentAccess(req,cid(req),"read");
   const a=await byId(cid(req),String(req.params.appointmentId));
   if(!mayReadAppointment(ctx,a))fail(404,"APPOINTMENT_NOT_FOUND");
+  await requireAssistantTask(ctx,a.id);
   const events=await timeline(cid(req),a.id);
   noCache(res);res.json({appointment:(await enriched([a],ctx))[0],
    events:ctx.role==="assistant"?events.map(e=>({...e,reason:null})):events,

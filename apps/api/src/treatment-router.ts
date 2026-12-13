@@ -1,3 +1,5 @@
+import {requireAssignedPatient} from "./resource-access.js";
+import {permitsLegacyClinicFixtures} from "./legacy-clinic-fixture-policy.js";
 import {canPerformCashierDuties} from "./role-policy.js";
 import {Router,type Request,type Response,type NextFunction} from "express";
 import {randomUUID} from "node:crypto";
@@ -203,6 +205,7 @@ export function treatmentRouter(){
   if(!["owner","manager","receptionist","assistant","dentist"].includes(ctx.role))
    reject(403,"SUMMARY_ROLE_DENIED");
   await getPatient(cid(req),pid(req));
+  if(!permitsLegacyClinicFixtures()){if(ctx.role==="assistant")reject(403,"SUMMARY_ROLE_DENIED");if(ctx.role==="dentist")await requireAssignedPatient(ctx,pid(req));}
   const rows=await sqlClient`SELECT p.id,p.status,p.version,p.expected_sessions,
    (SELECT COUNT(*)::integer FROM clinic_treatment_stages s WHERE s.plan_id=p.id
     AND s.version=p.version AND s.status='completed') AS completed_stages,

@@ -1,6 +1,8 @@
 import { createHash, randomUUID } from "node:crypto";
 import { and, asc, desc, eq, gt, gte, inArray, lt, lte, ne, or, sql } from "drizzle-orm";
 import { db, schema } from "@dandanlink/db";
+import {permitsLegacyClinicFixtures} from "./legacy-clinic-fixture-policy.js";
+import {assistantTaskIds} from "./resource-access.js";
 import { scope, type StaffRequest } from "./staff-access.js";
 import { dateInput, fail, localToUtc, type Span } from "./operations-validation.js";
 import { availabilityPreview } from "./operations-availability.js";
@@ -53,7 +55,7 @@ export function mayScheduleProvider(ctx:ActorContext,provider:string){
  return ctx.role!=="dentist"||provider===ctx.membership.id;
 }
 export function mayChangeClinically(ctx:ActorContext,a:Appointment){
- return ctx.clinicalAuthorized&&(ctx.role==="dentist"?a.providerMembershipId===ctx.membership.id:["owner","manager"].includes(ctx.role));
+ return ctx.clinicalAuthorized&&(a.providerMembershipId===ctx.membership.id||permitsLegacyClinicFixtures()&&["owner","manager"].includes(ctx.role));
 }
 function allowedAction(ctx:ActorContext,a:Appointment,target:string){
  if(!statuses.includes(target))fail(422,"INVALID_APPOINTMENT_STATUS");
@@ -354,6 +356,7 @@ export async function transitionAppointment(ctx:ActorContext,cid:string,actorId:
  return {appointment:updated,replayed:reused};
 }
 export async function enriched(rows:Appointment[],ctx:ActorContext){
+ if(ctx.role==="assistant"&&!permitsLegacyClinicFixtures()){const ids=new Set(await assistantTaskIds(ctx));rows=rows.filter(a=>ids.has(a.id));}
  const patientIds=[...new Set(rows.map(a=>a.patientId))];
  const providerIds=[...new Set(rows.map(a=>a.providerMembershipId))];
  const resourceIds=[...new Set(rows.map(a=>a.resourceId).filter((x):x is string=>!!x))];

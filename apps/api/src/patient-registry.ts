@@ -1,3 +1,4 @@
+import {requireAssignedPatient} from "./resource-access.js";
 import { randomUUID } from "node:crypto";
 import { Router, type Request, type Response, type NextFunction } from "express";
 import { and, asc, count, desc, eq, gt, ilike, inArray, or } from "drizzle-orm";
@@ -108,8 +109,7 @@ export function patientRegistryRouter(){
      subjectType:"patient",subjectId:record.id,outcome:"success"
    });
    noCache(res);res.json({patient:privateDemographics(record,ctx.role),
-     clinicalAvailable:ctx.role==="dentist"||ctx.membership.clinicianEnabled &&
-       ["owner","manager"].includes(ctx.role),
+     clinicalAvailable:ctx.clinicalAuthorized,
      appointmentsAvailable:true,financialAvailable:false});
  }));
  clinics.patch("/patients/:patientId",wrap(async(req,res)=>{
@@ -169,8 +169,8 @@ export function patientRegistryRouter(){
    noCache(res);res.json({patient:privateDemographics(await getPatient(cid,existing.id),ctx.role)});
  }));
  clinics.get("/patients/:patientId/intake",wrap(async(req,res)=>{
-   const cid=clinicId(req);await patientAccess(req,cid,"clinical");
-   const p=await getPatient(cid,patientId(req));
+   const cid=clinicId(req),ctx=await patientAccess(req,cid,"clinical");
+   const p=await getPatient(cid,patientId(req));await requireAssignedPatient(ctx,p.id);
    const entry=await db.query.clinicPatientIntake.findFirst({where:and(
      eq(schema.clinicPatientIntake.patientId,p.id),
      eq(schema.clinicPatientIntake.clinicId,cid))});
@@ -181,8 +181,8 @@ export function patientRegistryRouter(){
    noCache(res);res.json({intake:entry});
  }));
  clinics.patch("/patients/:patientId/intake",wrap(async(req,res)=>{
-   const cid=clinicId(req);await patientAccess(req,cid,"clinical");
-   const p=await getPatient(cid,patientId(req));
+   const cid=clinicId(req),ctx=await patientAccess(req,cid,"clinical");
+   const p=await getPatient(cid,patientId(req));await requireAssignedPatient(ctx,p.id);
    const input=intakeInput(req.body);
    const revision=number(req.body?.revision,0,100000000);
    await db.transaction(async tx=>{

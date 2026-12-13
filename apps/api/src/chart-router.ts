@@ -1,3 +1,5 @@
+import {assistantTaskIds} from "./resource-access.js";
+import {permitsLegacyClinicFixtures} from "./legacy-clinic-fixture-policy.js";
 import { Router,type Request,type Response,type NextFunction } from "express";
 import { randomUUID,createHash } from "node:crypto";
 import { eq } from "drizzle-orm";
@@ -69,10 +71,12 @@ async function access(req:StaffRequest,write=false):Promise<{ctx:Context;patient
  const patient=await getPatient(cid(req),pid(req));
  // A dentist must have an assigned clinic appointment or an encounter for this patient;
  // an assistant must be the author of an unsigned encounter draft.
+ const taskIds=await assistantTaskIds(ctx),strictAssistant=ctx.role==="assistant"&&!permitsLegacyClinicFixtures();
  const links=await sqlClient`SELECT e.id,e.status,e.reason,e.created_at,e.provider_membership_id,
   e.created_by,a.status AS appointment_status
   FROM clinic_encounters e LEFT JOIN clinic_appointments a ON a.id=e.appointment_id
   WHERE e.clinic_id=${cid(req)} AND e.patient_id=${pid(req)}
+   AND (NOT ${strictAssistant} OR e.appointment_id=ANY(${taskIds}::text[]))
    AND (${ctx.role==="assistant"} AND e.created_by=${req.actor!.id} AND e.status='draft'
     OR ${ctx.role!=="assistant"} AND e.provider_membership_id=${ctx.membership.id})
   ORDER BY e.created_at DESC LIMIT 100`;
@@ -149,7 +153,8 @@ export function chartRouter(){
    noAutomatedDiagnosis:true});
  }));
  patients.get("/snapshot",wrap(async(req,res)=>{
-  const {patient,encounters}=await access(req);
+  const {ctx,patient,encounters}=await access(req);
+  const assistantRestricted=ctx.role==="assistant"&&!permitsLegacyClinicFixtures(),encounterIds=encounters.map(e=>e.id);
   const dentition=String(req.query.dentition||"");
   if(dentition!=="permanent"&&dentition!=="primary")fail(422,"INVALID_DENTITION");
   const mode=String(req.query.mode||"current");
@@ -163,6 +168,7 @@ export function chartRouter(){
     FROM clinic_tooth_observations o
     WHERE o.clinic_id=${cid(req)} AND o.patient_id=${pid(req)}
      AND o.status='validated' AND o.dentition=${dentition}
+     AND (NOT ${assistantRestricted} OR o.encounter_id=ANY(${encounterIds}::text[]))
      AND (${mode}<>'visit' OR o.encounter_id=${encounterId})
      AND (${mode}<>'history' OR o.observation_date<=${asOf}::date)
     ORDER BY o.tooth_code,o.observation_date DESC,o.validated_at DESC,o.id DESC`;
@@ -172,6 +178,7 @@ export function chartRouter(){
  }));
  patients.get("/observations",wrap(async(req,res)=>{
   const {ctx,encounters}=await access(req);
+  const assistantRestricted=ctx.role==="assistant"&&!permitsLegacyClinicFixtures(),encounterIds=encounters.map(e=>e.id);
   const toothCode=text(req.query.toothCode,2,"TOOTH",true);
   const dentition=/^[1-4]/.test(toothCode)?"permanent":"primary";
   checkFdi(toothCode,dentition);
@@ -184,6 +191,7 @@ export function chartRouter(){
     LEFT JOIN auth_users v ON v.id=o.validated_by
    WHERE o.clinic_id=${cid(req)} AND o.patient_id=${pid(req)}
    AND o.tooth_code=${toothCode}
+   AND (NOT ${assistantRestricted} OR o.encounter_id=ANY(${encounterIds}::text[]))
    AND (${encounterId}::text IS NULL OR o.encounter_id=${encounterId})
    AND (o.status='validated' OR
      ${ctx.role==="assistant"} AND o.recorded_by=${req.actor!.id} AND

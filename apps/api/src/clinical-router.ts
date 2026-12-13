@@ -1,3 +1,5 @@
+import {requireAssignedPatient,requireAssistantTask,assistantTaskIds} from "./resource-access.js";
+import {permitsLegacyClinicFixtures} from "./legacy-clinic-fixture-policy.js";
 import { Router, type Request, type Response, type NextFunction } from "express";
 import { createHash, randomUUID } from "node:crypto";
 import { and, eq } from "drizzle-orm";
@@ -89,12 +91,13 @@ async function encounter(clinicId:string,patientId:string,id:string,ctx:Awaited<
   WHERE clinic_id=${clinicId} AND patient_id=${patientId} AND id=${id} LIMIT 1`;
  const e=rows[0];
  if(!e||!canView(ctx,actor,e))fail(404,"ENCOUNTER_NOT_FOUND");
+ await requireAssistantTask(ctx,e.appointment_id);
  return e;
 }
 async function findFile(req:StaffRequest,ctx:Awaited<ReturnType<typeof scope>>,fileId:string){
  const rows=await sqlClient`SELECT f.id,f.title,f.kind,f.file_name,f.mime,f.size_bytes,f.notes,
  f.encounter_id,f.uploaded_by,f.created_at,f.scan_status,e.provider_membership_id,
- e.created_by AS encounter_creator,e.status AS encounter_status
+ e.created_by AS encounter_creator,e.status AS encounter_status,e.appointment_id
  FROM clinic_clinical_files f LEFT JOIN clinic_encounters e ON e.id=f.encounter_id
  AND e.clinic_id=f.clinic_id AND e.patient_id=f.patient_id
  WHERE f.clinic_id=${cid(req)} AND f.patient_id=${pid(req)} AND f.id=${fileId} LIMIT 1`;
@@ -104,6 +107,7 @@ async function findFile(req:StaffRequest,ctx:Awaited<ReturnType<typeof scope>>,f
   (f.encounter_creator===req.actor!.id&&f.encounter_status==="draft"):
   f.encounter_id?f.provider_membership_id===ctx.membership.id:f.uploaded_by===req.actor!.id;
  if(!allowed)fail(404,"FILE_NOT_FOUND");
+ await requireAssistantTask(ctx,f.appointment_id);
  return f;
 }
 
@@ -147,6 +151,7 @@ export function clinicalRouter(){
   if(!/^\d{4}-\d{2}-\d{2}$/.test(date)||!Number.isFinite(Date.parse(date+"T00:00:00Z")))
    fail(422,"INVALID_DATE");
   const window=isoDayWindow(date);
+  const taskIds=await assistantTaskIds(ctx),strictAssistant=ctx.role==="assistant"&&!permitsLegacyClinicFixtures();
   const schedule=await sqlClient`SELECT a.id AS appointment_id,a.patient_id,a.provider_membership_id,
    a.status,a.start_at,a.end_at,a.service_name,p.patient_number,p.preferred_name,p.family_name,
    CASE WHEN ${ctx.role==="assistant"} AND e.created_by<>${req.actor!.id} THEN NULL ELSE e.id END AS encounter_id,e.status AS encounter_status
@@ -155,6 +160,7 @@ export function clinicalRouter(){
    WHERE a.clinic_id=${cid(req)} AND a.start_at>=${window.from} AND a.start_at<${window.to}
    AND (${ctx.role==="assistant"} OR a.provider_membership_id=${ctx.membership.id})
    AND a.status NOT IN ('cancelled','no_show')
+   AND (NOT ${strictAssistant} OR a.id=ANY(${taskIds}::text[]))
    AND (${ctx.role!=="assistant"} OR (
     a.status IN ('arrived','in_treatment','completed')
     AND (e.id IS NULL OR e.created_by=${req.actor!.id})))
@@ -163,6 +169,7 @@ export function clinicalRouter(){
    p.patient_number,p.preferred_name,p.family_name
    FROM clinic_encounters e JOIN clinic_patients p ON p.id=e.patient_id AND p.clinic_id=e.clinic_id
    WHERE e.clinic_id=${cid(req)} AND e.status='draft'
+   AND (NOT ${strictAssistant} OR e.appointment_id=ANY(${taskIds}::text[]))
    AND (${ctx.role==="assistant"} AND e.created_by=${req.actor!.id}
     OR ${ctx.role!=="assistant"} AND e.provider_membership_id=${ctx.membership.id})
    ORDER BY e.updated_at DESC LIMIT 60`;
@@ -176,13 +183,17 @@ export function clinicalRouter(){
  }));
  clinics.get("/patients/:patientId/encounters",wrap(async(req,res)=>{
   const ctx=await access(req,cid(req));const patient=await getPatient(cid(req),pid(req));
+  if(clinician(ctx))await requireAssignedPatient(ctx,pid(req));
+  const taskIds=await assistantTaskIds(ctx),strictAssistant=ctx.role==="assistant"&&!permitsLegacyClinicFixtures();
   const rows=await sqlClient`SELECT e.id,e.reason,e.status,e.revision,e.created_at,e.updated_at,
    e.signed_at,e.appointment_id,u.name AS author_name
    FROM clinic_encounters e JOIN auth_users u ON u.id=e.created_by
    WHERE e.clinic_id=${cid(req)} AND e.patient_id=${pid(req)}
+   AND (NOT ${strictAssistant} OR e.appointment_id=ANY(${taskIds}::text[]))
    AND (${ctx.role==="assistant"} AND e.created_by=${req.actor!.id} AND e.status='draft'
      OR ${ctx.role!=="assistant"} AND e.provider_membership_id=${ctx.membership.id})
    ORDER BY e.created_at DESC LIMIT 100`;
+  if(strictAssistant&&!rows.length)fail(403,"ASSISTANT_TASK_REQUIRED");
   noStore(res);res.json({patient:{id:patient.id,patientNumber:patient.patientNumber,
    preferredName:patient.preferredName,familyName:patient.familyName},encounters:rows});
  }));
@@ -203,9 +214,12 @@ export function clinicalRouter(){
     fail(403,"NOT_ASSIGNED_PROVIDER");
    providerId=a.provider_membership_id;
   }else if(!clinician(ctx))fail(403,"ASSISTANT_REQUIRES_APPOINTMENT");
+  else await requireAssignedPatient(ctx,pid(req));
+  await requireAssistantTask(ctx,appointmentId);
   const id=randomUUID();
   try{
    await sqlClient.begin(async tx=>{
+    await requireAssistantTask(ctx,appointmentId,tx);
     await tx`INSERT INTO clinic_encounters(id,clinic_id,patient_id,appointment_id,
      provider_membership_id,created_by,reason,findings,assessment,history_source,history_date,
      performed_procedures,follow_up)
@@ -250,6 +264,7 @@ export function clinicalRouter(){
     AND patient_id=${pid(req)} FOR UPDATE`;
    const e=r[0];
    if(!e||!canView(ctx,req.actor!.id,e))fail(404,"ENCOUNTER_NOT_FOUND");
+   await requireAssistantTask(ctx,e.appointment_id,tx);
    if(e.status!=="draft")fail(409,"SIGNED_NOTE_IMMUTABLE");
    if(e.revision!==rev)fail(409,"STALE_ENCOUNTER_REVISION");
    await tx`UPDATE clinic_encounters SET reason=${note.reason},findings=${note.findings},
@@ -305,6 +320,8 @@ export function clinicalRouter(){
  }));
  clinics.get("/patients/:patientId/files",wrap(async(req,res)=>{
   const ctx=await access(req,cid(req));const p=await getPatient(cid(req),pid(req));
+  if(clinician(ctx))await requireAssignedPatient(ctx,pid(req));
+  const taskIds=await assistantTaskIds(ctx),strictAssistant=ctx.role==="assistant"&&!permitsLegacyClinicFixtures();
   const kind=req.query.kind?String(req.query.kind):"all";
   if(!["all","xray","photo","consent","other"].includes(kind))fail(422,"INVALID_FILE_KIND");
   const rows=await sqlClient`SELECT f.id,f.title,f.kind,f.file_name,f.mime,f.size_bytes,f.notes,
@@ -312,6 +329,7 @@ export function clinicalRouter(){
    FROM clinic_clinical_files f JOIN auth_users u ON u.id=f.uploaded_by
    LEFT JOIN clinic_encounters e ON e.id=f.encounter_id AND e.clinic_id=f.clinic_id
    WHERE f.clinic_id=${cid(req)} AND f.patient_id=${pid(req)}
+   AND (NOT ${strictAssistant} OR e.appointment_id=ANY(${taskIds}::text[]))
    AND (${kind}='all' OR f.kind=${kind})
    AND (${ctx.role==="assistant"} AND e.created_by=${req.actor!.id} AND e.status='draft'
     OR ${ctx.role!=="assistant"} AND (
@@ -346,6 +364,7 @@ export function clinicalRouter(){
    const e=await encounter(cid(req),pid(req),link,ctx,req.actor!.id);
    if(ctx.role==="assistant"&&e.status!=="draft")fail(403,"ASSISTANT_DRAFT_ONLY");
   }else if(!clinician(ctx))fail(403,"ASSISTANT_REQUIRES_ENCOUNTER");
+  else await requireAssignedPatient(ctx,pid(req));
   const id=randomUUID(),sha256=createHash("sha256").update(bytes).digest("hex");
   await sqlClient`INSERT INTO clinic_clinical_files(id,clinic_id,patient_id,encounter_id,title,
    kind,file_name,mime,size_bytes,sha256,bytes,notes,uploaded_by)
