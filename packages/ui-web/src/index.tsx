@@ -1,6 +1,7 @@
 "use client";
 import React, { createContext, useCallback, useContext, useEffect, useState, type FormEvent, type ReactNode } from "react";
 import QRCode from "react-qr-code";
+import {StaffFirstLogin,staffLoginEmail,activationCopy} from "./staff-first-login";
 import { CareIcon } from "./care-icons";
 export { CareIcon } from "./care-icons";
 export type { CareIconName } from "./care-icons";
@@ -250,6 +251,8 @@ export function AuthPanel({ mode, audience }: { mode: "login" | "signup" | "forg
   const base = audience === "clinic" ? "/clinic" : "/admin";
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
+  const [firstLogin,setFirstLogin]=useState(false);
+  const activation=activationCopy[locale];
   const [password, setPassword] = useState("");
   const [confirmation,setConfirmation]=useState("");
   const [signupRole,setSignupRole]=useState<"owner"|"dentist">("owner");
@@ -280,7 +283,7 @@ export function AuthPanel({ mode, audience }: { mode: "login" | "signup" | "forg
         const policy = await request<{ emailVerificationRequired?: boolean }>("/v1/public/status").catch(() => null);
         setMessage(policy?.emailVerificationRequired === false ? t("devEmailSignupReady") : t("duplicateSafe"));
       } else if (mode === "login") {
-        const result = await authClient.signIn.email({ email: email.trim().toLowerCase(), password });
+        const result = await authClient.signIn.email({ email: audience==="clinic"?staffLoginEmail(email):email.trim().toLowerCase(), password });
         if (result.error) throw result.error;
         const data = result.data as { twoFactorRedirect?: boolean } | null;
         const nextValue = new URLSearchParams(window.location.search).get("next");
@@ -314,7 +317,7 @@ export function AuthPanel({ mode, audience }: { mode: "login" | "signup" | "forg
     <div className="card auth-card">
       <div className="pill">{audience === "admin" ? t("adminPortal") : t("clinicPortal")}</div>
       <h1 id="auth-title" style={{ fontSize: 29, marginBlock: "20px 10px" }}>{title}</h1>
-      {mode === "verify" ? <>
+      {mode==="login"&&audience==="clinic"&&firstLogin?<StaffFirstLogin locale={locale} api={api} onCancel={()=>setFirstLogin(false)} onSuccess={username=>{setFirstLogin(false);setEmail(username);setPassword("");setError("");setMessage(activation.success)}}/>:mode === "verify" ? <>
         <p className="lead" style={{ fontSize: 16 }}>{t("verifyMessage")}</p>
         <InlineAlert kind={isVerificationError ? "error" : "info"}>{isVerificationError ? t("invalidToken") : t("verifyDone")}</InlineAlert>
         <p style={{ marginBlockStart: 20 }}><a className="btn btn-primary" href={base + "/login" +
@@ -340,7 +343,7 @@ export function AuthPanel({ mode, audience }: { mode: "login" | "signup" | "forg
         </div>}
         <form className="form-stack" onSubmit={submit}>
           {mode === "signup" && <Field title={t("name")} value={name} onChange={setName} autoComplete="name" />}
-          {mode !== "reset" && <Field title={t("email")} type="email" value={email} onChange={setEmail} autoComplete="email" hint={devNoEmail ? t("devEmailHelp") : t("emailHelp")} />}
+          {mode !== "reset" && <Field title={mode==="login"&&audience==="clinic"?activation.login:t("email")} type={mode==="login"&&audience==="clinic"?"text":"email"} value={email} onChange={setEmail} autoComplete={mode==="login"?"username":"email"} hint={mode==="login"&&audience==="clinic"?undefined:devNoEmail ? t("devEmailHelp") : t("emailHelp")} />}
           {(mode === "login" || mode === "signup" || mode === "reset") &&
             <Field title={t("password")} type="password" value={password} onChange={setPassword}
               autoComplete={mode === "login" ? "current-password" : "new-password"} hint={t("passwordHint")} />}
@@ -360,6 +363,7 @@ export function AuthPanel({ mode, audience }: { mode: "login" | "signup" | "forg
         <div className="inline-links">
           {mode !== "login" && <a href={base + "/login"} className="text-link">{t("login")}</a>}
           {mode === "login" && <a href={base + "/reset-password"} className="text-link">{t("forgot")}</a>}
+          {mode==="login"&&audience==="clinic"&&<button className="btn btn-secondary" type="button" onClick={()=>{setPassword("");setError("");setMessage("");setFirstLogin(true)}}>{activation.title}</button>}
           {mode === "login" && audience === "clinic" && <a href={base + "/signup"} className="text-link">{t("signup")}</a>}
         </div>
       </>}
