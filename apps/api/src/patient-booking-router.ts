@@ -1,3 +1,4 @@
+import {requireAssignedPatient} from "./resource-access.js";
 import {patientIdentityAllowed,currentSession} from "./role-policy.js";
 import {permitsLegacyClinicFixtures} from "./legacy-clinic-fixture-policy.js";
 import {createHash,randomUUID} from "node:crypto";
@@ -252,19 +253,21 @@ export function patientBookingRouter(){
   const {clinic,ctx}=await clinicScheduler(req,false);
   // A dentist without clinician authorization must not enumerate patient
   // record-link applicants; this mirrors the existing decision/release gate.
-  if(ctx.role==="dentist"&&!ctx.membership.clinicianEnabled)
+  if(ctx.role==="dentist"&&!(permitsLegacyClinicFixtures()?ctx.membership.clinicianEnabled:ctx.clinicalAuthorized))
    fail(403,"LINK_APPROVAL_DENIED");
   const links=await sqlClient`SELECT l.id,l.state,l.supplied_patient_number,l.created_at,
    l.patient_id,l.verification_method,p.preferred_name
    FROM patient_record_link_requests l JOIN patient_profiles p ON p.user_id=l.user_id
-   WHERE l.clinic_id=${clinic} ORDER BY l.created_at DESC LIMIT 100`;
+   WHERE l.clinic_id=${clinic}
+   AND (${ctx.role!=="dentist"||permitsLegacyClinicFixtures()} OR EXISTS(SELECT 1 FROM clinic_patients p2 JOIN clinic_appointments a ON a.clinic_id=p2.clinic_id AND a.patient_id=p2.id WHERE p2.clinic_id=l.clinic_id AND p2.patient_number=l.supplied_patient_number AND a.provider_membership_id=${ctx.membership.id} AND a.status NOT IN ('cancelled','no_show')) OR EXISTS(SELECT 1 FROM clinic_patients p2 JOIN clinic_encounters e ON e.clinic_id=p2.clinic_id AND e.patient_id=p2.id WHERE p2.clinic_id=l.clinic_id AND p2.patient_number=l.supplied_patient_number AND e.provider_membership_id=${ctx.membership.id}))
+   ORDER BY l.created_at DESC LIMIT 100`;
   res.json({links:links.map(l=>({id:l.id,state:l.state,
    suppliedPatientNumber:l.supplied_patient_number,requestedAt:l.created_at,
    patientId:l.patient_id,method:l.verification_method,applicantName:l.preferred_name}))});
  }));
  staff.post("/record-links/:linkId/decision",route(async(req:StaffRequest,res)=>{
   const {clinic,ctx}=await clinicScheduler(req);
-  if(ctx.role==="dentist"&&!ctx.membership.clinicianEnabled)fail(403,"LINK_APPROVAL_DENIED");
+  if(ctx.role==="dentist"&&!(permitsLegacyClinicFixtures()?ctx.membership.clinicianEnabled:ctx.clinicalAuthorized))fail(403,"LINK_APPROVAL_DENIED");
   const link=id(req.params.linkId),action=req.body?.action;
   if(!["approve","reject"].includes(action))fail(422,"INVALID_DECISION");
   if(req.body?.verifiedInPerson!==true)fail(422,"IN_PERSON_VERIFICATION_REQUIRED");
@@ -278,6 +281,10 @@ export function patientBookingRouter(){
     WHERE id=${link} AND clinic_id=${clinic} FOR UPDATE`;
    if(!item)fail(404,"LINK_NOT_FOUND");
    if(item.state!=="pending")fail(409,"LINK_ALREADY_DECIDED");
+   if(ctx.role==="dentist"&&!permitsLegacyClinicFixtures()){
+    const [record]=await tx`SELECT id FROM clinic_patients WHERE clinic_id=${clinic} AND patient_number=${item.supplied_patient_number} AND status='active'`;
+    if(!record)fail(404,"LINK_NOT_FOUND");await requireAssignedPatient(ctx,record.id);
+   }
    if(action==="approve"){
     // A receptionist must select a specific clinic patient after actual
     // in-person identity proof; supplied number is not an identity grant.
@@ -302,19 +309,20 @@ export function patientBookingRouter(){
   const {clinic,ctx}=await clinicScheduler(req,false);
   if(ctx.role!=="dentist"&&ctx.role!=="owner"&&ctx.role!=="manager")
    fail(403,"RELEASE_ROLE_DENIED");
-  if(ctx.role!=="dentist"&&!ctx.membership.clinicianEnabled)fail(403,"RELEASE_ROLE_DENIED");
+  if(permitsLegacyClinicFixtures()&&ctx.role!=="dentist"&&!ctx.membership.clinicianEnabled)fail(403,"RELEASE_ROLE_DENIED");
+  if(!permitsLegacyClinicFixtures()&&ctx.role==="dentist"&&!ctx.clinicalAuthorized)fail(403,"RELEASE_ROLE_DENIED");
   const link=id(req.params.linkId);
   const [linked]=await sqlClient`SELECT patient_id FROM patient_record_link_requests
     WHERE id=${link} AND clinic_id=${clinic} AND state='approved'`;
   if(!linked)fail(404,"APPROVED_LINK_REQUIRED");
-  const summaries=await sqlClient`SELECT e.id,e.signed_at,e.reason,
+  const summaries=!permitsLegacyClinicFixtures()&&!ctx.clinicalAuthorized?[]:await sqlClient`SELECT e.id,e.signed_at,e.reason,
     (r.id IS NOT NULL AND r.revoked_at IS NULL) AS released
     FROM clinic_encounters e
     LEFT JOIN patient_record_releases r ON r.link_id=${link} AND r.clinic_id=${clinic}
       AND r.resource_kind='signed_encounter_summary' AND r.resource_id=e.id
     WHERE e.clinic_id=${clinic} AND e.patient_id=${linked.patient_id}
     AND e.status='signed'
-    ${ctx.role==="dentist"?sqlClient`AND e.provider_membership_id=${ctx.membership.id}`:sqlClient``}
+    ${ctx.role==="dentist"||!permitsLegacyClinicFixtures()?sqlClient`AND e.provider_membership_id=${ctx.membership.id}`:sqlClient``}
     ORDER BY e.signed_at DESC LIMIT 80`;
   const receipts=ctx.role==="dentist"?[]:
    await sqlClient`SELECT i.id,i.invoice_number,i.issued_at,i.total_afn,
@@ -334,10 +342,12 @@ export function patientBookingRouter(){
   const {clinic,ctx}=await clinicScheduler(req);
   if(ctx.role!=="dentist"&&ctx.role!=="owner"&&ctx.role!=="manager")
    fail(403,"RELEASE_ROLE_DENIED");
-  if(ctx.role!=="dentist"&&!ctx.membership.clinicianEnabled)fail(403,"RELEASE_ROLE_DENIED");
+  if(permitsLegacyClinicFixtures()&&ctx.role!=="dentist"&&!ctx.membership.clinicianEnabled)fail(403,"RELEASE_ROLE_DENIED");
+  if(!permitsLegacyClinicFixtures()&&ctx.role==="dentist"&&!ctx.clinicalAuthorized)fail(403,"RELEASE_ROLE_DENIED");
   const link=id(req.params.linkId),resourceId=id(req.body?.resourceId);
   const kind=req.body?.kind;
   if(!["signed_encounter_summary","issued_receipt"].includes(kind))fail(422,"INVALID_RELEASE_KIND");
+  if(!permitsLegacyClinicFixtures()&&kind==="signed_encounter_summary"&&!ctx.clinicalAuthorized)fail(403,"RELEASE_ROLE_DENIED");
   const operation=req.body?.operation||"release";
   if(!["release","revoke"].includes(operation)||req.body?.patientApproved!==true)
    fail(422,"EXPLICIT_RELEASE_APPROVAL_REQUIRED");
@@ -354,7 +364,7 @@ export function patientBookingRouter(){
       WHERE clinic_id=${clinic} AND patient_id=${linked.patient_id}
       AND id=${resourceId} AND status='issued'`;
    if(!resource.length)fail(404,"RELEASABLE_RECORD_NOT_FOUND");
-   if(ctx.role==="dentist"){
+   if(ctx.role==="dentist"||(!permitsLegacyClinicFixtures()&&kind==="signed_encounter_summary")){
     if(kind!=="signed_encounter_summary")fail(403,"RELEASE_ROLE_DENIED");
     const [owned]=await tx`SELECT id FROM clinic_encounters
       WHERE clinic_id=${clinic} AND patient_id=${linked.patient_id}

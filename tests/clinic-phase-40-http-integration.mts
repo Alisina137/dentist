@@ -233,6 +233,12 @@ try{
  ok(await docCall(clinicalRoot+patientA+"/encounters/"+draft.id),200);
  ok(await assistantCall("/v1/appointments/clinics/"+otherClinic+"/appointments/"+appointmentA),404);
  await assert.rejects(sqlClient`INSERT INTO clinic_assistant_tasks(appointment_id,clinic_id,assistant_membership_id,assigned_by) VALUES(${appointmentA},${clinic},${assistantOtherMembership},${owner.id})`,(e:any)=>e.code==="23503");
+ const linkId=randomUUID();
+ await sqlClient`INSERT INTO patient_record_link_requests(id,clinic_id,user_id,supplied_patient_number,patient_id,state,consent_at,verified_by,verification_method,decided_at) VALUES(${linkId},${clinic},${patient.id},${patientA},${patientA},'approved',now(),${owner.id},'in_person_document',now())`;
+ const releaseRoot="/v1/booking/clinics/"+clinic+"/record-links/"+linkId;
+ ok(await applicantCall(releaseRoot+"/releases","POST",{kind:"signed_encounter_summary",resourceId:draft.id,patientApproved:true},mfaOwner),403);
+ ok(await applicantCall(releaseRoot+"/releasable","GET",undefined,dentist),403);
+ assert.deepEqual(ok(await applicantCall(releaseRoot+"/releasable","GET",undefined,mfaOwner),200).summaries,[]);
  console.log("PH45 resource isolation suite passed: two tenants, scoped clinical intake, explicit assistant tasks, revocation, cross-tenant database rejection");
  console.log("PH43 platform access suite passed: admin/receptionist web only, owner/dentist/assistant web and mobile, cross-workspace denial and first-login restrictions");
  console.log("PH42 first-login exchange passed: reserved alias, wrong credentials, atomic activation, replay denial, permanent login, tenant and clinical authorization");
