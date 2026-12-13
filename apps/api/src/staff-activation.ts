@@ -3,6 +3,8 @@ import {promisify} from "node:util";
 import {Router,type Request,type Response,type NextFunction} from "express";
 import {sqlClient} from "@dandanlink/db";
 import {auth} from "./auth.js";
+import {fromNodeHeaders} from "better-auth/node";
+import {surface} from "./platform-access.js";
 import {permanentUsername,staffDomain} from "./staff-identity.js";
 const derive=promisify(scrypt);
 class Fault extends Error{constructor(public status:number,public code:string){super(code)}}
@@ -51,6 +53,7 @@ export function staffActivationRouter(){
     if(!clinic||clinic.status!=="approved")invalid();
     const [member]=await tx`SELECT id,user_id,role,status FROM clinic_memberships WHERE id=${candidate.membership_id} AND clinic_id=${clinic.id} FOR UPDATE`;
     if(!member||member.status!=="suspended"||!["dentist","receptionist","assistant"].includes(member.role))invalid();
+    if(member.role==="receptionist"&&surface(fromNodeHeaders(req.headers))!=="clinic-web")fail(403,"RECEPTIONIST_WEB_ONLY");
     const [credential]=await tx`SELECT * FROM clinic_staff_credentials WHERE id=${candidate.id} AND membership_id=${member.id} AND clinic_id=${clinic.id}
       AND user_id=${member.user_id} AND state='pending' AND expires_at>now() FOR UPDATE`;
     if(!credential||credential.temporary_password_hash!==candidate.temporary_password_hash)invalid();

@@ -1,6 +1,7 @@
 import { betterAuth } from "better-auth";
 import {createAuthMiddleware,APIError,getSessionFromCtx} from "better-auth/api";
 import {isStaffAlias,staffLoginAllowed,isProvisionedStaff} from "./staff-identity.js";
+import {loginSurfaceAllowed} from "./platform-access.js";
 import { drizzleAdapter } from "@better-auth/drizzle-adapter";
 import { twoFactor, bearer } from "better-auth/plugins";
 import { db, schema } from "@dandanlink/db";
@@ -45,6 +46,7 @@ export const auth = betterAuth({
   },
   hooks:{before:createAuthMiddleware(async ctx=>{
     const email=typeof ctx.body?.email==="string"?ctx.body.email.trim().toLowerCase():"";
+    if(ctx.path==="/sign-in/email"&&email&&!await loginSurfaceAllowed(email,ctx.headers||new Headers()))throw new APIError("FORBIDDEN",{message:"This account is not available on this workspace"});
     if(isStaffAlias(email)||isStaffAlias(ctx.body?.newEmail)){
       if(ctx.path!=="/sign-in/email")throw new APIError("FORBIDDEN",{message:"Reserved staff login namespace"});
       const origin=ctx.headers?.get("origin");

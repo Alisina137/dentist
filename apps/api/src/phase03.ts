@@ -1,4 +1,6 @@
 import { randomUUID } from "node:crypto";
+import {fromNodeHeaders} from "better-auth/node";
+import {clinicRoleAllowed} from "./platform-access.js";
 import { Router, type Request, type Response, type NextFunction } from "express";
 import { and, desc, eq } from "drizzle-orm";
 import { db, schema } from "@dandanlink/db";
@@ -38,7 +40,7 @@ export function phase03Router(){
     const clinics=[];
     for(const m of memberships){
       const c=await db.query.clinic.findFirst({where:eq(schema.clinic.id,m.clinicId)});
-      if(c&&allowsClinicMembership(m.role,m.status,c.ownerUserId,req.actor!.id)&&(permitsLegacyClinicFixtures()||c.status==="approved"))clinics.push({clinicId:c.id,clinicName:c.displayName,clinicStatus:c.status,
+      if(c&&clinicRoleAllowed(m.role,fromNodeHeaders(req.headers))&&allowsClinicMembership(m.role,m.status,c.ownerUserId,req.actor!.id)&&(permitsLegacyClinicFixtures()||c.status==="approved"))clinics.push({clinicId:c.id,clinicName:c.displayName,clinicStatus:c.status,
         membershipId:m.id,role:m.role,canonicalRole:canonicalClinicRole(m.role),clinicianEnabled:m.clinicianEnabled,clinicalAuthorized:await verifiedClinicalAffiliation(m),capabilities:capabilities[m.role as Role]||[]});
     }
     res.setHeader("Cache-Control","no-store");

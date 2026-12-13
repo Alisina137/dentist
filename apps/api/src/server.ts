@@ -1,5 +1,7 @@
 import {platformGrants} from "./role-policy.js";
 import {staffActivationRouter} from "./staff-activation.js";
+import {routeWorkspace,workspaceAllowed,identityRequestAllowed} from "./platform-access.js";
+import {permitsLegacyClinicFixtures} from "./legacy-clinic-fixture-policy.js";
 import express, { type NextFunction, type Request, type Response } from "express";
 import cors from "cors";
 import helmet from "helmet";
@@ -81,6 +83,16 @@ app.use((req, res, next) => {
   }
   next();
 });
+// Apply role/transport policy before exposing a session through Better Auth.
+app.use("/api/auth",async(req,res,next)=>{
+ try{
+  if(!permitsLegacyClinicFixtures()&&["/get-session","/list-sessions","/change-password","/change-email","/update-user","/two-factor/enable","/two-factor/disable"].includes(req.path)){
+   const h=fromNodeHeaders(req.headers),s=await auth.api.getSession({headers:h});
+   if(s?.user&&!await identityRequestAllowed(s.user.id,h,"shared")){res.status(403).json({code:"WORKSPACE_DENIED"});return}
+  }
+  next();
+ }catch(e){next(e)}
+});
 // Better Auth needs the original raw request, before the JSON parser.
 app.all("/api/auth/*", toNodeHandler(auth));
 // A browser must not perform cookie-authenticated state changes from an
@@ -93,6 +105,22 @@ app.use("/v1",(req,res,next)=>{
     res.status(403).json({code:"ORIGIN_DENIED",messageKey:"errors.denied"});return;
   }
   next();
+});
+// Central surface gate covers every private router, including older admin endpoints.
+app.use("/v1",async(req,res,next)=>{
+ try{
+  if(permitsLegacyClinicFixtures()){next();return}
+  const workspace=routeWorkspace(req.path);
+  if(!workspace){next();return}
+  const h=fromNodeHeaders(req.headers);
+  if(!workspaceAllowed(workspace,h)){res.status(403).json({code:"WORKSPACE_DENIED"});return}
+  if(req.path==="/staff-activation"){next();return}
+  if(h.has("cookie")||h.has("authorization")){
+   const session=await auth.api.getSession({headers:h});
+   if(session?.user&&!await identityRequestAllowed(session.user.id,h,workspace)){res.status(403).json({code:"WORKSPACE_DENIED"});return}
+  }
+  next();
+ }catch(e){next(e)}
 });
 // Deny new protected health data writes until evidence-backed pilot approval in production.
 app.use(protectHealthWrites);

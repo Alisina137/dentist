@@ -7,6 +7,7 @@ import { auth } from "./auth.js";
 import { permitsUnverifiedEmail } from "./email-policy.js";
 import {allowsClinicMembership,canonicalClinicRole,isAssignableStaffRole,platformGrants,verifiedClinicalAffiliation,currentSession} from "./role-policy.js";
 import {permitsLegacyClinicFixtures} from "./legacy-clinic-fixture-policy.js";
+import {clinicRoleAllowed} from "./platform-access.js";
 
 export type Role = "owner"|"manager"|"dentist"|"receptionist"|"assistant"|"cashier";
 export type Actor = { id:string; name:string; email:string; mfa:boolean };
@@ -61,6 +62,7 @@ export async function scope(req:StaffRequest,clinicId:string){
   if(!m)fail(404,"CLINIC_NOT_FOUND");
   if(m.status!=="active")fail(403,"MEMBERSHIP_INACTIVE");
   if(m.role==="owner" && c.ownerUserId!==req.actor!.id)fail(403,"OWNER_MISMATCH");
+  if(!clinicRoleAllowed(m.role,fromNodeHeaders(req.headers)))fail(403,"WORKSPACE_DENIED");
   if(!allowsClinicMembership(m.role,m.status,c.ownerUserId,req.actor!.id))fail(403,"LEGACY_ROLE_RECONCILIATION_REQUIRED");
   if(!permitsLegacyClinicFixtures()&&c.status!=="approved")fail(403,"CLINIC_APPROVAL_REQUIRED");
   return {clinic:c,membership:m,role:m.role as Role,canonicalRole:canonicalClinicRole(m.role),clinicalAuthorized:await verifiedClinicalAffiliation(m)};
