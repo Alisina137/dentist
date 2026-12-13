@@ -146,7 +146,7 @@ try{
  const mobile=(path:string,who:typeof owner,client="clinic-mobile")=>call(path,"GET",undefined,"","",who.bearer,client);
  const web=(path:string,who:typeof owner,origin=clinicWebOrigin)=>call(path,"GET",undefined,who.cookie,origin);
  const teamPath="/v1/team/context";
- for(const who of [owner,dentist,assistant]){
+ for(const who of [mfaOwner,dentist,assistant]){
   ok(await web(teamPath,who),200);
   const m=ok(await mobile(teamPath,who),200);assert.ok(m.clinics.some((x:any)=>x.clinicId===clinic));
  }
@@ -161,10 +161,10 @@ try{
  ok(await call("/v1/admin/home","GET",undefined,admin.cookie,clinicWebOrigin),403);
  ok(await call("/api/auth/sign-in/email","POST",{email:admin.email,password},"","","","clinic-mobile"),403);
  ok(await call("/api/auth/sign-in/email","POST",{email:reception.email,password},"","","","clinic-mobile"),403);
- ok(await mobile(teamPath,owner,"patient-mobile"),403);
- ok(await call(teamPath,"GET",undefined,owner.cookie,patientOrigin),403);
- ok(await call("/v1/owner-applications","GET",undefined,"","",owner.bearer,"patient-mobile"),403);
- ok(await mobile("/v1/patients/me",owner,"clinic-mobile"),403);
+ ok(await mobile(teamPath,mfaOwner,"patient-mobile"),403);
+ ok(await call(teamPath,"GET",undefined,mfaOwner.cookie,patientOrigin),403);
+ ok(await call("/v1/owner-applications","GET",undefined,"","",mfaOwner.bearer,"patient-mobile"),403);
+ ok(await mobile("/v1/patients/me",mfaOwner,"clinic-mobile"),403);
  const rec=ok(await applicantCall(provisioning,"POST",{name:"Web-only staff",role:"receptionist"},mfaOwner),201).credential;
  const recBody={temporaryUsername:rec.temporaryUsername,temporaryPassword:rec.temporaryPassword,username:"reception-"+tag.slice(0,8),password:newPassword};
  ok(await call(activationPath,"POST",recBody,"","","","clinic-mobile"),403);
@@ -176,6 +176,11 @@ try{
  ok(await call(teamPath,"GET",undefined,"","",recToken,"clinic-mobile"),403);
  ok(await call(teamPath,"GET",undefined,"",clinicWebOrigin,recToken),403);
  ok(await call(teamPath,"GET",undefined,"","",staffBearer,"clinic-mobile"),200);
+ ok(await call("/api/auth/get-session","GET",undefined,"","",recToken,"clinic-mobile"),403);
+ ok(await call("/api/auth/get-session","GET",undefined,"","",admin.bearer,"clinic-mobile"),403);
+ const nativeDentistLogin=await call("/api/auth/sign-in/email","POST",{email:newUsername+"@staff.dandanlink.invalid",password:newPassword},"","","","clinic-mobile");ok(nativeDentistLogin,200);
+ const nativeDentistBearer=nativeDentistLogin.headers.get("set-auth-token");assert.ok(nativeDentistBearer);
+ ok(await call(teamPath,"GET",undefined,"","",nativeDentistBearer,"clinic-mobile"),200);
  ok(await call("/v1/team/context","GET",undefined,"","",staffBearer,"patient-mobile"),403);
  const patient=await signup("phase43-patient");
  const onboard={preferredName:"Synthetic patient",city:"Kabul",termsAccepted:true,privacyAcknowledged:true,adultAttested:true,termsVersion:"patient-terms-2026-11-14-v1",privacyVersion:"patient-privacy-2026-11-14-v1"};
