@@ -86,7 +86,7 @@ app.use((req, res, next) => {
 // Apply role/transport policy before exposing a session through Better Auth.
 app.use("/api/auth",async(req,res,next)=>{
  try{
-  if(!permitsLegacyClinicFixtures()&&["/get-session","/list-sessions","/change-password","/change-email","/update-user","/two-factor/enable","/two-factor/disable"].includes(req.path)){
+  if(!permitsLegacyClinicFixtures()&&["/get-session","/list-sessions","/change-password","/change-email","/update-user","/two-factor/enable","/two-factor/disable"].includes(req.path.toLowerCase())){
    const h=fromNodeHeaders(req.headers),s=await auth.api.getSession({headers:h});
    if(s?.user&&!await identityRequestAllowed(s.user.id,h,"shared")){res.status(403).json({code:"WORKSPACE_DENIED"});return}
   }

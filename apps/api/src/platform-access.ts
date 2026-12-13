@@ -36,7 +36,10 @@ export function clinicRoleAllowed(role:string,h:Headers){
  if(permitsLegacyClinicFixtures())return true;
  if(!workspaceAllowed("clinic",h))return false;
  if(role==="receptionist")return isBrowserCookie(h,"clinic-web");
- return ["owner","dentist","assistant"].includes(role);
+ const canonical=role==="owner"?"clinic_owner":role==="assistant"?"dental_assistant":role;
+ const s=surface(h)==="legacy-mobile"?"clinic-mobile":surface(h);
+ const permitted=roleSurfaces[canonical as keyof typeof roleSurfaces] as readonly string[]|undefined;
+ return ["owner","dentist","assistant"].includes(role)&&Boolean(permitted?.includes(s));
 }
 export function routeWorkspace(path:string):Workspace|null{
  const p=path.toLowerCase().replace(/^\/v1(?=\/|$)/,"");

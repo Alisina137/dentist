@@ -39,6 +39,8 @@ test("native API tunnel browser warning bypass works only on the trusted ngrok h
   {Accept:"application/json"});
  assert.deepEqual(nativeApiHeaders("http://test.ngrok-free.dev"),{Accept:"application/json"});
  assert.deepEqual(nativeApiHeaders("invalid"),{Accept:"application/json"});
+ assert.deepEqual(nativeApiHeaders("https://api.example.com","patient-mobile"),{Accept:"application/json","X-DandanLink-Client":"patient-mobile"});
+ assert.deepEqual(nativeApiHeaders("https://api.example.com","clinic-mobile"),{Accept:"application/json","X-DandanLink-Client":"clinic-mobile"});
  assert.equal(nativeJsonContentType("application/json; charset=utf-8"),true);
  assert.equal(nativeJsonContentType("APPLICATION/problem+JSON"),true);
  assert.equal(nativeJsonContentType("text/html; charset=utf-8"),false);
@@ -80,7 +82,7 @@ test("native auth preserves safe real JSON API errors and accepts valid signup r
 test("signup and session restoration share safe connectivity transport and never falsely report success",()=>{
  for(const value of [
   'import {nativeApiHeaders,nativeJsonResponse} from "./api-transport"',
-  '...nativeApiHeaders(API)',
+  '...nativeApiHeaders(API,"patient-mobile")',
   'const data=await nativeJsonResponse<T>(response)',
   'if(!result.data?.user?.id||!result.data.user.email)',
   'throw new ApiError(502,"SIGNUP_RESPONSE_INVALID")',
@@ -105,7 +107,7 @@ test("restoration failure no longer locks patient out of signup; public server s
   'auth.onlineError&&<>',
   'onPress={()=>void auth.refresh()}',
   'await auth.signUp(name,email,password)',
-  'nativeApiHeaders(API)',
+  'nativeApiHeaders(API,"patient-mobile")',
   'nativeJsonResponse<T>(response)'
  ])assert.ok(account.includes(value),value);
  assert.ok(!account.includes('if(auth.onlineError&&!auth.account)return <Block>'),

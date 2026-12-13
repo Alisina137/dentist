@@ -41,7 +41,7 @@ const i18n={
   eyebrow:"DANDANLINK · FOR PROFESSIONALS",title:"Your clinic, organized.",
   intro:"A secure home for practice owners, dentists and invited staff.",
   signin:"Sign in",signup:"Create account",name:"Full name",email:"Email address",
-  password:"Password",authHelp:"Use a verified email address. Two-factor-protected accounts can complete their authenticator challenge securely here.",
+  password:"Password",authHelp:"Use your verified email or staff username. Clinic owners, dentists and dental assistants can sign in here. Receptionists use clinic web.",
   verify:"Account created. Verify your email before signing in.",
   submit:"Continue",checking:"Checking secure clinic access…",
   mfaTitle:"Two-factor verification",mfaIntro:"Enter the current code from your authenticator app. No access is granted until the server verifies the second factor.",
