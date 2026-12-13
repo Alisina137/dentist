@@ -1,3 +1,4 @@
+import {permitsLegacyClinicFixtures} from "./legacy-clinic-fixture-policy.js";
 import {randomUUID} from "node:crypto";
 import {Router,type Request,type Response,type NextFunction} from "express";
 import {sqlClient} from "@dandanlink/db";
@@ -399,6 +400,7 @@ export function supportRouter(){
  }));
  router.post("/admin/agents",opsTask(async(req,res)=>{
   opsAdmin(req);
+  if(!permitsLegacyClinicFixtures())opsFail(409,"LEGACY_SUPPORT_ROLE_RETIRED");
   const email=opsText(req.body?.email,5,160,"EMAIL").toLowerCase();
   if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))opsFail(422,"INVALID_EMAIL");
   const [user]=await sqlClient`SELECT u.id FROM auth_users u
@@ -418,6 +420,7 @@ export function supportRouter(){
   const rows=await sqlClient`UPDATE platform_support_agents SET revoked_at=now()
    WHERE user_id=${id} AND revoked_at IS NULL RETURNING user_id`;
   if(!rows.length)opsFail(404,"AGENT_NOT_FOUND");
+  await sqlClient`DELETE FROM auth_sessions WHERE user_id=${id}`;
   await opsAudit(req.opsActor!.id,"support.agent.revoke","support_agent",id);
   privateOps(res);res.json({revoked:true});
  }));

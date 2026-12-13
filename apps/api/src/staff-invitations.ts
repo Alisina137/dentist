@@ -3,6 +3,8 @@ import { Router, type Request, type Response, type NextFunction } from "express"
 import { and, desc, eq, gt, inArray, lte } from "drizzle-orm";
 import { db, schema } from "@dandanlink/db";
 import { sendAccountMail } from "./mail.js";
+import {permitsLegacyClinicFixtures} from "./legacy-clinic-fixture-policy.js";
+import {platformGrants} from "./role-policy.js";
 import {operationalAlerts} from "./phase30-observability.js";
 import { authStaff, audit, fail, mayAssign, outbox, permission,
   required, roleValid, type StaffRequest } from "./staff-access.js";
@@ -72,6 +74,7 @@ export function staffInvitationsRouter(){
     const raw=required(req.body?.token,30,100,"TOKEN");
     const i=await db.query.clinicInvitation.findFirst({where:eq(schema.clinicInvitation.tokenHash,digest(raw))});
     if(!i||i.status!=="pending")fail(409,"INVITATION_UNAVAILABLE");
+    if(!roleValid(i.role))fail(403,"LEGACY_ROLE_RECONCILIATION_REQUIRED");
     if(i.expiresAt<=new Date())fail(410,"INVITATION_EXPIRED");
     if(i.email!==req.actor!.email.toLowerCase())fail(403,"INVITED_EMAIL_REQUIRED");
     const clinic=await db.query.clinic.findFirst({where:eq(schema.clinic.id,i.clinicId)});
@@ -82,6 +85,12 @@ export function staffInvitationsRouter(){
     if(prior&&prior.status!=="revoked")fail(409,"ALREADY_MEMBER");
     const id=prior?.id||randomUUID();
     await db.transaction(async tx=>{
+      if(!permitsLegacyClinicFixtures()){
+        await lockClinic(tx,i.clinicId);
+        const [inviter]=await tx.select().from(schema.clinicMembership).where(and(eq(schema.clinicMembership.clinicId,i.clinicId),eq(schema.clinicMembership.userId,i.invitedBy))).for("update");
+        const grants=await platformGrants(i.invitedBy);
+        if(!inviter||inviter.role!=="owner"||inviter.status!=="active"||clinic.ownerUserId!==i.invitedBy||clinic.status!=="approved"||grants.admin||grants.support)fail(403,"INVITER_PERMISSION_REVOKED");
+      }
       const reserved=await tx.update(schema.clinicInvitation).set({
         status:"accepted",acceptedBy:req.actor!.id,resolvedAt:new Date(),updatedAt:new Date()
       }).where(and(eq(schema.clinicInvitation.id,i.id),eq(schema.clinicInvitation.status,"pending"),

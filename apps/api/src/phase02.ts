@@ -8,7 +8,8 @@ import { auth } from "./auth.js";
 import { permitsUnverifiedEmail } from "./email-policy.js";
 import { permitsLegacyClinicFixtures } from "./legacy-clinic-fixture-policy.js";
 
-type Actor = { id: string; admin: boolean };
+import {platformGrants,allowsClinicMembership,currentSession} from "./role-policy.js";
+type Actor = { id: string; admin: boolean; platform: boolean };
 type R = Request & { actor?: Actor };
 class Fault extends Error { constructor(public status: number, public code: string) { super(code); } }
 function fail(status:number, code:string):never { throw new Fault(status,code); }
@@ -68,6 +69,8 @@ async function notify(tx:any,clinic:string,kind:string) {
 async function ownerClinic(req:R,id:string) {
   const clinic=await db.query.clinic.findFirst({where:and(eq(schema.clinic.id,id),eq(schema.clinic.ownerUserId,req.actor!.id))});
   if(!clinic)fail(404,"NOT_FOUND");
+  const m=await db.query.clinicMembership.findFirst({where:and(eq(schema.clinicMembership.clinicId,id),eq(schema.clinicMembership.userId,req.actor!.id))});
+  if(!m||m.role!=="owner"||!allowsClinicMembership(m.role,m.status,clinic.ownerUserId,req.actor!.id))fail(403,"OWNER_MEMBERSHIP_REQUIRED");
   return clinic;
 }
 async function adminClinic(id:string) {
@@ -119,18 +122,21 @@ export function phase02Router() {
       const membership=await db.query.platformAdmin.findFirst({where:eq(schema.platformAdmin.userId,session.user.id)});
       const factor=membership&&!membership.revokedAt
         ?await db.query.twoFactor.findFirst({where:eq(schema.twoFactor.userId,session.user.id)}):null;
-      req.actor={id:session.user.id,admin:Boolean(membership&&!membership.revokedAt&&session.user.twoFactorEnabled&&factor?.verified)};
+      if(!session.session||!permitsLegacyClinicFixtures()&&!await currentSession(session.user.id,session.session.id))fail(401,"AUTH_REQUIRED");
+      const grants=await platformGrants(session.user.id);
+      req.actor={id:session.user.id,platform:grants.admin||grants.support,admin:Boolean(grants.admin&&session.user.twoFactorEnabled&&factor?.verified)};
       next();
     } catch(error){next(error);}
   });
-  const owner=(req:R)=>{if(req.actor!.admin)fail(403,"WORKSPACE_DENIED");};
+  const owner=(req:R)=>{if(req.actor!.platform)fail(403,"WORKSPACE_DENIED");};
   const admin=(req:R)=>{if(!req.actor!.admin)fail(403,"ADMIN_MFA_REQUIRED");};
 
   api.get("/clinics",job(async(req,res)=>{
     owner(req);
     const clinics=await db.select().from(schema.clinic).where(eq(schema.clinic.ownerUserId,req.actor!.id))
       .orderBy(desc(schema.clinic.createdAt));
-    res.json({clinics});
+    const grants=await db.select().from(schema.clinicMembership).where(and(eq(schema.clinicMembership.userId,req.actor!.id),eq(schema.clinicMembership.role,"owner"),eq(schema.clinicMembership.status,"active")));
+    res.json({clinics:clinics.filter(c=>grants.some(m=>m.clinicId===c.id))});
   }));
   api.post("/clinics",job(async(req,res)=>{
     owner(req);

@@ -5,6 +5,8 @@ import type { NextFunction, Request, Response } from "express";
 import { db, schema, sqlClient } from "@dandanlink/db";
 import { auth } from "./auth.js";
 import { permitsUnverifiedEmail } from "./email-policy.js";
+import {platformGrants,currentSession} from "./role-policy.js";
+import {permitsLegacyClinicFixtures} from "./legacy-clinic-fixture-policy.js";
 
 /** The support principal has NO permission to query clinical, patient or billing records. */
 export type OpsActor={id:string;name:string;role:"admin"|"support"|"user";mfa:boolean};
@@ -20,10 +22,10 @@ export async function opsIdentity(req:OpsRequest,_res:Response,next:NextFunction
  try{
   const s=await auth.api.getSession({headers:fromNodeHeaders(req.headers)});
   if(!s?.user||!permitsUnverifiedEmail(s.user.emailVerified))opsFail(401,"AUTH_REQUIRED");
-  const admin=await db.query.platformAdmin.findFirst({where:eq(schema.platformAdmin.userId,s.user.id)});
-  const support=await sqlClient`SELECT user_id FROM platform_support_agents
-   WHERE user_id=${s.user.id} AND revoked_at IS NULL LIMIT 1`;
-  const role=admin&&!admin.revokedAt?"admin":support.length?"support":"user";
+  if(!s.session||!permitsLegacyClinicFixtures()&&!await currentSession(s.user.id,s.session.id))opsFail(401,"AUTH_REQUIRED");
+  const grants=await platformGrants(s.user.id);
+  if(grants.support&&!grants.admin&&!permitsLegacyClinicFixtures())opsFail(403,"LEGACY_SUPPORT_ROLE_RETIRED");
+  const role=grants.admin?"admin":grants.support?"support":"user";
   const factor=role!=="user"?await db.query.twoFactor.findFirst({
    where:eq(schema.twoFactor.userId,s.user.id)}):null;
   req.opsActor={id:s.user.id,name:s.user.name,role,

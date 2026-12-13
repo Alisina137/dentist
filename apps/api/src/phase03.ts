@@ -6,6 +6,8 @@ import { AccessFault, authStaff, capabilities, revokeSessions,
   type Role, type StaffRequest } from "./staff-access.js";
 import { staffInvitationsRouter, clinicInviteRouter } from "./staff-invitations.js";
 import { staffManagementRouter } from "./staff-management.js";
+import {allowsClinicMembership,canonicalClinicRole,verifiedClinicalAffiliation} from "./role-policy.js";
+import {permitsLegacyClinicFixtures} from "./legacy-clinic-fixture-policy.js";
 const work=(fn:(req:StaffRequest,res:Response)=>Promise<void>)=>
   (req:StaffRequest,res:Response,next:NextFunction)=>{fn(req,res).catch(next);};
 export function phase03Router(){
@@ -34,8 +36,8 @@ export function phase03Router(){
     const clinics=[];
     for(const m of memberships){
       const c=await db.query.clinic.findFirst({where:eq(schema.clinic.id,m.clinicId)});
-      if(c)clinics.push({clinicId:c.id,clinicName:c.displayName,clinicStatus:c.status,
-        membershipId:m.id,role:m.role,clinicianEnabled:m.clinicianEnabled,capabilities:capabilities[m.role as Role]||[]});
+      if(c&&allowsClinicMembership(m.role,m.status,c.ownerUserId,req.actor!.id)&&(permitsLegacyClinicFixtures()||c.status==="approved"))clinics.push({clinicId:c.id,clinicName:c.displayName,clinicStatus:c.status,
+        membershipId:m.id,role:m.role,canonicalRole:canonicalClinicRole(m.role),clinicianEnabled:m.clinicianEnabled,clinicalAuthorized:await verifiedClinicalAffiliation(m),capabilities:capabilities[m.role as Role]||[]});
     }
     res.setHeader("Cache-Control","no-store");
     res.json({name:req.actor!.name,email:req.actor!.email,
