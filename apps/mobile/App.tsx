@@ -35,7 +35,7 @@ declare const process:{readonly env:{
 type Language="fa-AF"|"ps-AF"|"en";
 type Calendar="solar_hijri"|"gregorian";
 type Tab="home"|"explore"|"appointments"|"saved"|"account";
-type AccountSection="ownership"|"overview"|"profile"|"family"|"notifications"|"reviews"|"settings"|"records"|"security"|"support";
+type AccountSection="overview"|"profile"|"family"|"notifications"|"reviews"|"settings"|"records"|"security"|"support"|"ownership";
 type Route={kind:"clinic";clinicId:string;fromBookingId?:string}|{kind:"dentist";clinicId:string;dentistId:string}|
  {kind:"appointment";bookingId:string}|
  {kind:"booking";clinicId:string;dentistId?:string;booking?:Booking;fromDentistId?:string;returnTab?:Tab};
