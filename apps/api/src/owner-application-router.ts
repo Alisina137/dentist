@@ -77,7 +77,7 @@ export function ownerApplicationRouter(){
   res.setHeader("Cache-Control","private, no-store");
   // Cookie-authenticated writes require an explicit trusted Origin. Native clients use bearer.
   if(!["GET","HEAD","OPTIONS"].includes(req.method)&&!req.headers.origin&&(!/^Bearer\s+\S+$/i.test(req.headers.authorization||"")||Boolean(req.headers.cookie))){
-   res.status(403).json({code:"ORIGIN_REQUIRED"});return;
+   res.locals.ownerApplicationCode="ORIGIN_REQUIRED";res.status(403).json({code:"ORIGIN_REQUIRED"});return;
   }
   void (async()=>{
    const session=await auth.api.getSession({headers:fromNodeHeaders(req.headers)});
@@ -174,8 +174,9 @@ export function ownerApplicationRouter(){
   res.status(result.replayed?200:201).json(result);
  }));
  api.use((error:unknown,_req:Request,res:Response,next:NextFunction)=>{
-  if(error instanceof Fault||error instanceof ActivationFault){res.status(error.status).json({code:error.code});return}
-  if((error as {code?:string})?.code==="23505"){res.status(409).json({code:"ACTIVATION_CONFLICT"});return;}
+  if(error instanceof Fault||error instanceof ActivationFault){res.locals.ownerApplicationCode=error.code;res.status(error.status).json({code:error.code});return}
+  if((error as {code?:string})?.code==="23505"){res.locals.ownerApplicationCode="ACTIVATION_CONFLICT";res.status(409).json({code:"ACTIVATION_CONFLICT"});return;}
+  res.locals.ownerApplicationCode="INTERNAL_ERROR";
   if(process.env.NODE_ENV==="test"){const diagnostic=error as {name?:string;code?:string};console.error("PH37 unexpected error",diagnostic?.name||"unknown",diagnostic?.code||"no-sqlstate");}
   next(error);
  });

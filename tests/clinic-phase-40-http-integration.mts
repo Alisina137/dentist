@@ -61,6 +61,29 @@ async function submit(who:Awaited<ReturnType<typeof signup>>,app:Awaited<ReturnT
 try{
  const owner=await signup("owner"),dentist=await signup("dentist"),reception=await signup("receptionist"),assistant=await signup("assistant"),manager=await signup("manager"),cashier=await signup("cashier"),support=await signup("support"),unrelated=await signup("unrelated");
  const admin=await enroll(await signup("admin"));
+ // Reproduce the physical Clinic APK applicant transport: no Origin, signed bearer,
+ // exact clinic-mobile header, no prior membership, no web cookie. 
+ const mobileApplicant=await signup("native-owner-applicant");
+ const mobileSigned=await call("/api/auth/sign-in/email","POST",{email:mobileApplicant.email,password},"","","","clinic-mobile");
+ ok(mobileSigned,200);const applicantBearer=mobileSigned.headers.get("set-auth-token");assert.ok(applicantBearer);
+ const nativeApply=(path:string,method="GET",body?:unknown)=>call(path,method,body,"","",applicantBearer,"clinic-mobile");
+ assert.equal(ok(await nativeApply("/api/auth/get-session"),200).user.emailVerified,true);
+ assert.equal(ok(await nativeApply("/v1/team/context"),200).clinics.length,0);
+ assert.equal(ok(await nativeApply(appRoot),200).applications.length,0);
+ const mobileDraft=ok(await nativeApply(appRoot,"POST",{}),201).application;
+ assert.equal(mobileDraft.state,"draft");
+ const mobilePath=appRoot+"/"+mobileDraft.id;
+ const mobileDetails={legalName:"Synthetic mobile applicant",displayName:"Synthetic mobile applicant",clinicType:"office",province:"Kabul",city:"Kabul",district:"",address:"Synthetic address",phone:"0700123456",email:"test@example.invalid",licenseNumber:"SYNTHETIC-MOBILE-"+tag,plannedDentistCount:"2"};
+ const mobileSaved=ok(await nativeApply(mobilePath,"PUT",{revision:mobileDraft.revision,details:mobileDetails}),200).application;
+ const mobileUploaded=ok(await nativeApply(mobilePath+"/evidence","POST",{revision:mobileSaved.revision,fileName:"test.pdf",contentBase64:pdf.toString("base64")}),201).application;
+ const mobileSubmitted=ok(await nativeApply(mobilePath+"/submit","POST",{revision:mobileUploaded.revision,attested:true}),200).application;
+ assert.equal(mobileSubmitted.state,"submitted");
+ assert.equal(ok(await nativeApply(mobilePath),200).application.state,"submitted");
+ assert.equal(ok(await nativeApply("/v1/team/context"),200).clinics.length,0);
+ const prematurePlan=randomUUID();
+ ok(await nativeApply(mobilePath+"/activate","POST",{revision:mobileSubmitted.revision,planVersionId:prematurePlan,idempotencyKey:mobileDraft.id+":"+prematurePlan,accepted:true}),409);
+ console.log("Native Clinic applicant regression passed: verified bearer login, empty list, draft, details, evidence, submit and no membership");
+
  const app=await apply(owner,"Synthetic P40 "+tag),submitted=await submit(owner,app);
  const approved=ok(await call(root+"/"+app.draft.id+"/review","POST",{revision:submitted.revision,decision:"approve",reason:"Synthetic role policy verification",confirmation:app.name,evidenceChecked:true},admin.cookie),200).application;
  const catalog={planKey:"business",billingPeriod:"monthly",label:"Synthetic Phase40 plan",priceAfn:1250,staffLimit:20,branchLimit:2,trialDays:0,graceDays:7};

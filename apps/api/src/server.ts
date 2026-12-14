@@ -78,6 +78,16 @@ app.use((req, res, next) => {
   // Sensitive identities, role grants, bookings and patient/clinical records
   // must not be cached in shared proxies or a prior user's browser session.
   const privatePath=req.path.toLowerCase();
+  // Fixed route-family diagnostics only; never record application IDs, identity,
+  // credentials, document contents, raw URLs or query strings.
+  if(/^\/v1\/owner-applications(?:\/|$)/.test(privatePath)){
+   const started=Date.now();
+   res.once("finish",()=>{
+    const method=["GET","POST","PUT","DELETE","HEAD","OPTIONS"].includes(req.method)?req.method:"OTHER";
+    const code=typeof res.locals.ownerApplicationCode==="string"&&/^[A-Z0-9_]{1,64}$/.test(res.locals.ownerApplicationCode)?res.locals.ownerApplicationCode:"NONE";
+    console.info("[owner-application] "+JSON.stringify({method,status:res.statusCode,code,durationMs:Date.now()-started}));
+   });
+  }
   if(privatePath.startsWith("/v1/")||privatePath.startsWith("/api/auth/")){
     res.setHeader("Cache-Control","private, no-store, max-age=0");
     res.setHeader("Pragma","no-cache");
