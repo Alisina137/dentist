@@ -60,6 +60,8 @@ export async function activateOwner(application:string,actor:Actor,raw:unknown,v
    AND n.active AND n.effective_at<=now() AND n.version>p.version) FOR SHARE OF p`;
   if(!p||!["monthly","annual"].includes(p.billing_period)||p.staff_limit<1||p.branch_limit<1)fail(422,"PLAN_UNAVAILABLE");
   const d=validate(row.clinic_details,true);
+  // Location intake is international; clinical operations, currency, timezone and licensing are still Afghanistan-scoped.
+  if(d.country!=="AF")fail(409,"COUNTRY_ACTIVATION_NOT_AVAILABLE");
   // Prevent two new applications from activating the same normalized clinic license.
   await tx`SELECT pg_advisory_xact_lock(hashtextextended(lower(trim(${d.licenseNumber})),3900))`;
   const [duplicate]=await tx`SELECT id FROM clinics WHERE lower(trim(license_number))=lower(trim(${d.licenseNumber})) LIMIT 1`;

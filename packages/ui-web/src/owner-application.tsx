@@ -2,6 +2,7 @@
 import React,{useCallback,useEffect,useRef,useState} from "react";
 import {usePreferences} from "./index";
 import {activationText,blankOwnerDetails,ownerFields,ownerText,ownerState,type OwnerDetails,type OwnerApplication,type OwnerView,type OwnerLocale} from "./owner-application-model";
+import {countryOptions,provinceOptions,locationCopy} from "./owner-location-catalog";
 const API=process.env.NEXT_PUBLIC_API_URL||"http://localhost:4000", root="/v1/owner-applications";
 class RequestError extends Error{constructor(public status:number,public code:string){super(code)}}
 async function request<T>(path:string,method="GET",body?:unknown):Promise<T>{
@@ -13,7 +14,8 @@ export function OwnerApplicationPortal({audience="patient"}:{audience?:"patient"
  const {locale}=usePreferences(),lang=locale as OwnerLocale,t=ownerText[lang];
  const [data,setData]=useState<OwnerView|null>(null),[form,setForm]=useState<OwnerDetails>({...blankOwnerDetails}),[attested,setAttested]=useState(false),[dirty,setDirty]=useState(false);
  const [plan,setPlan]=useState(""),[accepted,setAccepted]=useState(false);
- const at=activationText[lang];
+ const at=activationText[lang],location=locationCopy[lang],country=form.country||"AF";
+ const countryChoices=React.useMemo(()=>countryOptions(lang),[lang]),provinceChoices=React.useMemo(()=>provinceOptions(lang),[lang]);
  const [busy,setBusy]=useState(true),[err,setErr]=useState(""),[code,setCode]=useState(""),[notice,setNotice]=useState("");
  const generation=useRef(0),fileRef=useRef<HTMLInputElement>(null);
  const update=useCallback((next:OwnerView|null)=>{setData(next);setForm({...blankOwnerDetails,...next?.application.details});setDirty(false);setAttested(false);setPlan("");setAccepted(false);if(fileRef.current)fileRef.current.value=""},[]);
@@ -44,7 +46,8 @@ export function OwnerApplicationPortal({audience="patient"}:{audience?:"patient"
  <label><input type="checkbox" checked={accepted} disabled={busy||!plan} onChange={e=>setAccepted(e.target.checked)}/> {at.accept}</label><button className="btn btn-primary" disabled={busy||!plan||!accepted} onClick={()=>void act(()=>request("/"+a.id+"/activate","POST",{revision:a.revision,planVersionId:plan,idempotencyKey:a.id+":"+plan,accepted:true}),at.done)}>{at.activate}</button></>}</section>}
  {a.state==="activated"&&data?.activation&&<section style={{padding:16,border:"1px solid #b8d6e8",borderRadius:12}}><h3>{data.activation.clinicName}</h3><p>{data.activation.planLabel} · {at[data.activation.billingPeriod]}</p><p>{at.period}: {new Intl.DateTimeFormat(lang,{dateStyle:"medium",timeZone:"Asia/Kabul"}).format(new Date(data.activation.periodEndsAt))}</p><a className="btn btn-primary" href={audience==="clinic"?"/clinic":(process.env.NEXT_PUBLIC_CLINIC_WEB_URL||"https://dandanlink-clinic-alisina.onrender.com")+"/clinic"}>{at.open}</a></section>}
  <div style={{display:"grid",gap:12,gridTemplateColumns:"repeat(auto-fit,minmax(220px,1fr))"}}>
- {ownerFields.map(k=><label key={k} style={{display:"grid",gap:5}}>{t[k]}{k==="clinicType"?<select disabled={!editable||busy} value={form[k]} onChange={e=>{setForm({...form,[k]:e.target.value});setDirty(true)}}>{(["solo","office","specialty"] as const).map(v=><option key={v} value={v}>{t[v]}</option>)}</select>:
+ {country!=="AF"&&<p role="status">{location.international}</p>}
+ {ownerFields.filter(k=>k!=="district"||Boolean(form.district)).map(k=><label key={k} style={{display:"grid",gap:5}}>{k==="city"?location.city:k==="province"&&country!=="AF"?location.region:t[k]}{k==="country"?<select disabled={!editable||busy} value={country} onChange={e=>{setForm({...form,country:e.target.value,province:"",city:"",district:""});setDirty(true)}}>{countryChoices.map(x=><option key={x.value} value={x.value}>{x.label}</option>)}</select>:k==="province"&&country==="AF"?<select disabled={!editable||busy} value={form.province} onChange={e=>{setForm({...form,province:e.target.value});setDirty(true)}}><option value="">{location.choose}</option>{form.province&&!provinceChoices.some(x=>x.value===form.province)&&<option value={form.province}>{form.province}</option>}{provinceChoices.map(x=><option key={x.value} value={x.value}>{x.label}</option>)}</select>:k==="clinicType"?<select disabled={!editable||busy} value={form[k]} onChange={e=>{setForm({...form,[k]:e.target.value});setDirty(true)}}>{(["solo","office","specialty"] as const).map(v=><option key={v} value={v}>{t[v]}</option>)}</select>:
  <input disabled={!editable||busy} value={form[k]} maxLength={k==="address"?250:k==="email"?160:120} onChange={e=>{setForm({...form,[k]:e.target.value});setDirty(true)}}/>}</label>)}</div>
  {editable&&<button className="btn btn-secondary" disabled={busy} onClick={()=>void act(()=>request("/"+a.id,"PUT",{revision:a.revision,details:form}),t.saved)}>{t.save}</button>}
  <h3>{t.license}</h3>{data?.documents.map(d=><div key={d.id} style={{display:"flex",justifyContent:"space-between",gap:10}}><span dir="auto">{d.fileName}</span>{a.state==="draft"&&<button className="btn btn-secondary" disabled={busy||dirty} onClick={()=>void act(()=>request("/"+a.id+"/evidence/"+d.id,"DELETE",{revision:a.revision}))}>{t.remove}</button>}</div>)}

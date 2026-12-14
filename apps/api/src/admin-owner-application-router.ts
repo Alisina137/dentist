@@ -133,6 +133,7 @@ export function adminOwnerApplicationRouter(){
    if(row.state!=="submitted")opsFail(409,"APPLICATION_NOT_SUBMITTED");
    if(row.revision!==b.revision)opsFail(409,"STALE_REVISION");
    if(row.clinic_details?.displayName!==b.confirmation)opsFail(422,"CONFIRMATION_MISMATCH");
+   if(b.decision==="approve"&&(row.clinic_details?.country||"AF")!=="AF")opsFail(409,"COUNTRY_ACTIVATION_NOT_AVAILABLE");
    if(b.decision==="approve"){
     if(!row.email_verified)opsFail(409,"APPLICANT_EMAIL_UNVERIFIED");
     const docs=await tx`SELECT e.mime,e.size_bytes,e.digest,p.content_base64 FROM clinic_owner_application_evidence e

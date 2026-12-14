@@ -11,7 +11,9 @@ class Fault extends Error{constructor(public status:number,public code:string){s
 function fail(status:number,code:string):never{throw new Fault(status,code)}
 const run=(fn:(req:R,res:Response)=>Promise<void>)=>(req:R,res:Response,next:NextFunction)=>{fn(req,res).catch(next)};
 const editable=(state:string)=>state==="draft"||state==="needs_info";
-const fields={legalName:120,displayName:100,clinicType:20,province:80,city:80,district:80,address:250,phone:22,email:160,licenseNumber:80,plannedDentistCount:3} as const;
+const countryCodes=new Set(["AD","AE","AF","AG","AI","AL","AM","AO","AQ","AR","AS","AT","AU","AW","AX","AZ","BA","BB","BD","BE","BF","BG","BH","BI","BJ","BL","BM","BN","BO","BQ","BR","BS","BT","BV","BW","BY","BZ","CA","CC","CD","CF","CG","CH","CI","CK","CL","CM","CN","CO","CR","CU","CV","CW","CX","CY","CZ","DE","DJ","DK","DM","DO","DZ","EC","EE","EG","EH","ER","ES","ET","FI","FJ","FK","FM","FO","FR","GA","GB","GD","GE","GF","GG","GH","GI","GL","GM","GN","GP","GQ","GR","GS","GT","GU","GW","GY","HK","HM","HN","HR","HT","HU","ID","IE","IL","IM","IN","IO","IQ","IR","IS","IT","JE","JM","JO","JP","KE","KG","KH","KI","KM","KN","KP","KR","KW","KY","KZ","LA","LB","LC","LI","LK","LR","LS","LT","LU","LV","LY","MA","MC","MD","ME","MF","MG","MH","MK","ML","MM","MN","MO","MP","MQ","MR","MS","MT","MU","MV","MW","MX","MY","MZ","NA","NC","NE","NF","NG","NI","NL","NO","NP","NR","NU","NZ","OM","PA","PE","PF","PG","PH","PK","PL","PM","PN","PR","PS","PT","PW","PY","QA","RE","RO","RS","RU","RW","SA","SB","SC","SD","SE","SG","SH","SI","SJ","SK","SL","SM","SN","SO","SR","SS","ST","SV","SX","SY","SZ","TC","TD","TF","TG","TH","TJ","TK","TL","TM","TN","TO","TR","TT","TV","TW","TZ","UA","UG","UM","US","UY","UZ","VA","VC","VE","VG","VI","VN","VU","WF","WS","YE","YT","ZA","ZM","ZW"]);
+const afghanProvinceNames=new Set(["Badakhshan","Badghis","Baghlan","Balkh","Bamyan","Daykundi","Farah","Faryab","Ghazni","Ghor","Helmand","Herat","Jawzjan","Kabul","Kandahar","Kapisa","Khost","Kunar","Kunduz","Laghman","Logar","Nangarhar","Nimruz","Nuristan","Paktia","Paktika","Panjshir","Parwan","Samangan","Sar-e Pol","Takhar","Uruzgan","Wardak","Zabul"]);
+const fields={legalName:120,displayName:100,clinicType:20,country:2,province:80,city:80,district:80,address:250,phone:22,email:160,licenseNumber:80,plannedDentistCount:3} as const;
 function bodyObject(input:unknown):Record<string,unknown>{
  if(!input||typeof input!=="object"||Array.isArray(input))fail(422,"INVALID_BODY");
  return input as Record<string,unknown>;
@@ -31,14 +33,16 @@ function details(raw:unknown,complete=false){
  const b=bodyObject(raw);keys(b,Object.keys(fields));
  const out:Record<string,string>={};
  for(const [key,max] of Object.entries(fields)){
-  const val=b[key]??"";
+  const val=b[key]??(key==="country"?"AF":"");
   if(typeof val!=="string"||val.length>max||/[\u0000-\u001f\u007f]/.test(val))fail(422,"INVALID_CLINIC_DETAILS");
   out[key]=val.trim();
  }
+ if(!countryCodes.has(out.country))fail(422,"INVALID_COUNTRY");
+ if(b.country==="AF"&&out.province&&!afghanProvinceNames.has(out.province))fail(422,"INVALID_PROVINCE");
  if(out.clinicType&&!["solo","office","specialty"].includes(out.clinicType))fail(422,"INVALID_CLINIC_TYPE");
  if(complete){
-  if(out.legalName.length<2||out.displayName.length<2||out.province.length<2||out.city.length<2||out.address.length<5||!out.clinicType||!out.licenseNumber)fail(422,"COMPLETE_CLINIC_DETAILS_REQUIRED");
-  if(!/^(\+93\d{9}|0\d{9}|\+[1-9]\d{7,14})$/.test(out.phone.replace(/[\s()-]/g,"")))fail(422,"INVALID_PHONE");
+  if(out.legalName.length<2||out.displayName.length<2||(out.country==="AF"&&out.province.length<2)||out.address.length<5||!out.clinicType||!out.licenseNumber)fail(422,"COMPLETE_CLINIC_DETAILS_REQUIRED");
+  if(!(out.country==="AF"?/^(\+93\d{9}|0\d{9}|\+[1-9]\d{7,14})$/:/^\+[1-9]\d{7,14}$/).test(out.phone.replace(/[\s()-]/g,"")))fail(422,"INVALID_PHONE");
   if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(out.email))fail(422,"INVALID_EMAIL");
   if(!/^\d{1,3}$/.test(out.plannedDentistCount)||Number(out.plannedDentistCount)<1||Number(out.plannedDentistCount)>500)fail(422,"INVALID_PLANNED_DENTISTS");
  }
