@@ -66,13 +66,26 @@ try{
  const mobileApplicant=await signup("native-owner-applicant");
  const mobileSigned=await call("/api/auth/sign-in/email","POST",{email:mobileApplicant.email,password},"","","","clinic-mobile");
  ok(mobileSigned,200);const applicantBearer=mobileSigned.headers.get("set-auth-token");assert.ok(applicantBearer);
- const nativeApply=(path:string,method="GET",body?:unknown)=>call(path,method,body,"","",applicantBearer,"clinic-mobile");
+ // React Native's cookie jar may retain the login cookie. Exercise the actual
+ // mixed-credential transport, and prove the signed bearer is authoritative.
+ const applicantCookie=cookie(mobileSigned);assert.ok(applicantCookie);
+ const nativeApply=(path:string,method="GET",body?:unknown)=>call(path,method,body,applicantCookie,"",applicantBearer,"clinic-mobile");
+ ok(await call(appRoot,"POST",{},applicantCookie,"","","clinic-mobile"),401);
+ ok(await call(appRoot,"POST",{},applicantCookie,"","not-a-valid-signed-token","clinic-mobile"),401);
+ ok(await call(appRoot,"GET",undefined,applicantCookie,"","not-a-valid-signed-token","clinic-mobile"),401);
+ ok(await call(appRoot,"POST",{},applicantCookie,"https://untrusted.invalid",applicantBearer,"clinic-mobile"),403);
+ ok(await call(appRoot,"POST",{},applicantCookie,clinicWebOrigin,applicantBearer,"clinic-mobile"),403);
+
  assert.equal(ok(await nativeApply("/api/auth/get-session"),200).user.emailVerified,true);
  assert.equal(ok(await nativeApply("/v1/team/context"),200).clinics.length,0);
  assert.equal(ok(await nativeApply(appRoot),200).applications.length,0);
  const mobileDraft=ok(await nativeApply(appRoot,"POST",{}),201).application;
  assert.equal(mobileDraft.state,"draft");
  const mobilePath=appRoot+"/"+mobileDraft.id;
+ // A different valid cookie must not override a valid bearer identity.
+ const mixed=ok(await call(mobilePath,"GET",undefined,unrelated.cookie,"",applicantBearer,"clinic-mobile"),200);
+ assert.equal(mixed.application.id,mobileDraft.id);
+ ok(await call(mobilePath,"GET",undefined,applicantCookie,"",unrelated.bearer,"clinic-mobile"),404);
  const mobileDetails={legalName:"Synthetic mobile applicant",displayName:"Synthetic mobile applicant",clinicType:"office",province:"Kabul",city:"Kabul",district:"",address:"Synthetic address",phone:"0700123456",email:"test@example.invalid",licenseNumber:"SYNTHETIC-MOBILE-"+tag,plannedDentistCount:"2"};
  const mobileSaved=ok(await nativeApply(mobilePath,"PUT",{revision:mobileDraft.revision,details:mobileDetails}),200).application;
  const mobileUploaded=ok(await nativeApply(mobilePath+"/evidence","POST",{revision:mobileSaved.revision,fileName:"test.pdf",contentBase64:pdf.toString("base64")}),201).application;

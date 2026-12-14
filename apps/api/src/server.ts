@@ -118,6 +118,20 @@ app.use("/v1",(req,res,next)=>{
   }
   next();
 });
+// Android's networking cookie jar can send the Better Auth login cookie
+// alongside its signed Authorization bearer. Native ownership requests must
+// authenticate exclusively via the bearer, never fall back to that cookie.
+// Run before the central identity gate so both layers see the same identity.
+// Browser requests (even with a spoofed client header) keep all origin checks.
+app.use("/v1/owner-applications",(req,res,next)=>{
+ if(req.headers.origin!==undefined||req.headers["x-dandanlink-client"]!=="clinic-mobile"){next();return;}
+ if(!/^Bearer\s+\S+$/i.test(req.headers.authorization||"")){
+  res.locals.ownerApplicationCode="NATIVE_BEARER_REQUIRED";
+  res.status(401).json({code:"AUTH_REQUIRED"});return;
+ }
+ delete req.headers.cookie;
+ next();
+});
 // Central surface gate covers every private router, including older admin endpoints.
 app.use("/v1",async(req,res,next)=>{
  try{
