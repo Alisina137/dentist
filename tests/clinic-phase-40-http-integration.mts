@@ -87,7 +87,10 @@ try{
  assert.equal(mixed.application.id,mobileDraft.id);
  ok(await call(mobilePath,"GET",undefined,applicantCookie,"",unrelated.bearer,"clinic-mobile"),404);
  const mobileDetails={legalName:"Synthetic mobile applicant",displayName:"Synthetic mobile applicant",clinicType:"office",province:"Kabul",city:"Kabul",district:"",address:"Synthetic address",phone:"0700123456",email:"test@example.invalid",licenseNumber:"SYNTHETIC-MOBILE-"+tag,plannedDentistCount:"2"};
- const mobileSaved=ok(await nativeApply(mobilePath,"PUT",{revision:mobileDraft.revision,details:mobileDetails}),200).application;
+ ok(await nativeApply(mobilePath,"PUT",{revision:mobileDraft.revision,details:{...mobileDetails,country:"ZZ"}},),422);
+ ok(await nativeApply(mobilePath,"PUT",{revision:mobileDraft.revision,details:{...mobileDetails,country:"AF",province:"Unknown Province"}},),422);
+ const mobileSaved=ok(await nativeApply(mobilePath,"PUT",{revision:mobileDraft.revision,details:{...mobileDetails,country:"AF",city:""}}),200).application;
+ assert.equal(mobileSaved.details.country,"AF");assert.equal(mobileSaved.details.city,"");
  const mobileUploaded=ok(await nativeApply(mobilePath+"/evidence","POST",{revision:mobileSaved.revision,fileName:"test.pdf",contentBase64:pdf.toString("base64")}),201).application;
  const mobileSubmitted=ok(await nativeApply(mobilePath+"/submit","POST",{revision:mobileUploaded.revision,attested:true}),200).application;
  assert.equal(mobileSubmitted.state,"submitted");
@@ -97,6 +100,17 @@ try{
  ok(await nativeApply(mobilePath+"/activate","POST",{revision:mobileSubmitted.revision,planVersionId:prematurePlan,idempotencyKey:mobileDraft.id+":"+prematurePlan,accepted:true}),409);
  console.log("Native Clinic applicant regression passed: verified bearer login, empty list, draft, details, evidence, submit and no membership");
 
+ // International intake is retained without opening an Afghanistan-scoped clinic.
+ const overseas=await signup("international-applicant");
+ const foreignDraft=ok(await applicantCall(appRoot,"POST",{},overseas),201).application;
+ const foreignPath=appRoot+"/"+foreignDraft.id;
+ const foreignDetails={...mobileDetails,legalName:"Synthetic international",displayName:"Synthetic international",country:"AU",province:"Victoria",city:"",phone:"+61400000000",licenseNumber:"SYNTHETIC-INTL-"+tag};
+ const foreignSaved=ok(await applicantCall(foreignPath,"PUT",{revision:foreignDraft.revision,details:foreignDetails},overseas),200).application;
+ const foreignUploaded=ok(await applicantCall(foreignPath+"/evidence","POST",{revision:foreignSaved.revision,fileName:"test.pdf",contentBase64:pdf.toString("base64")},overseas),201).application;
+ const foreignSubmitted=ok(await applicantCall(foreignPath+"/submit","POST",{revision:foreignUploaded.revision,attested:true},overseas),200).application;
+ assert.equal(foreignSubmitted.details.country,"AU");
+ ok(await call(root+"/"+foreignDraft.id+"/review","POST",{revision:foreignSubmitted.revision,decision:"approve",reason:"Synthetic international review",confirmation:foreignDetails.displayName,evidenceChecked:true},admin.cookie),409);
+ assert.equal(ok(await applicantCall("/v1/team/context","GET",undefined,overseas),200).clinics.length,0);
  const app=await apply(owner,"Synthetic P40 "+tag),submitted=await submit(owner,app);
  const approved=ok(await call(root+"/"+app.draft.id+"/review","POST",{revision:submitted.revision,decision:"approve",reason:"Synthetic role policy verification",confirmation:app.name,evidenceChecked:true},admin.cookie),200).application;
  const catalog={planKey:"business",billingPeriod:"monthly",label:"Synthetic Phase40 plan",priceAfn:1250,staffLimit:20,branchLimit:2,trialDays:0,graceDays:7};

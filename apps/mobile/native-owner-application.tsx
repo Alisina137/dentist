@@ -2,7 +2,7 @@ import React,{useCallback,useEffect,useRef,useState} from "react";
 import {Modal,ScrollView,Pressable,Text,TextInput,View,StyleSheet} from "react-native";
 import {pickClinicEvidence,evidenceBase64,discardEvidence} from "./native-clinic-evidence";
 import {activationText,blankOwnerDetails,ownerFields,ownerText,ownerState,type OwnerDetails,type OwnerApplication,type OwnerView,type OwnerLocale} from "./owner-application-model";
-import {countryOptions,provinceOptions,countryLabel,provinceLabel,locationCopy} from "./owner-location-catalog";
+import {countryOptions,provinceOptions,locationCopy} from "./owner-location-catalog";
 type Method="GET"|"POST"|"PUT"|"DELETE";
 type Request=<T>(path:string,method?:Method,body?:unknown)=>Promise<T>;
 const root="/v1/owner-applications";

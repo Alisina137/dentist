@@ -86,11 +86,12 @@ export default function OwnershipReview(){
      {detail.documents.map(doc=><div className="own-document" key={doc.id}><div><strong dir="auto">{doc.fileName}</strong><small>{doc.mime} · {Math.ceil(doc.sizeBytes/1024)} KB</small></div><button type="button" className="btn btn-secondary" disabled={busy||!doc.available} onClick={()=>void download(doc)}>{doc.available?t.download:t.unavailable}</button></div>)}
      <h3>{t.history}</h3>{detail.reviews.map(r=><article key={r.revision} className="own-history"><strong>{label(r.decision)} · {date(r.createdAt)}</strong><p dir="auto">{r.reason}</p><small dir="auto">{r.reviewerName} · #{r.revision}</small></article>)}
      {a.canReview?<form className="own-decision" onSubmit={e=>{e.preventDefault();void submit()}}>
-      <h3>{t.decision}</h3><div className="own-actions">{(["approve","needs_info","reject"] as const).map(v=><button type="button" className={"btn "+(decision===v?"btn-primary":"btn-secondary")} aria-pressed={decision===v} disabled={busy} onClick={()=>{setDecision(v);setChecked(false)}} key={v}>{label(v)}</button>)}</div>
+      <h3>{t.decision}</h3><div className="own-actions">{(["approve","needs_info","reject"] as const).map(v=><button type="button" className={"btn "+(decision===v?"btn-primary":"btn-secondary")} aria-pressed={decision===v} disabled={busy||v==="approve"&&(a.details.country||"AF")!=="AF"} onClick={()=>{setDecision(v);setChecked(false)}} key={v}>{label(v)}</button>)}</div>
       <label>{t.reason}<textarea required minLength={5} maxLength={1000} rows={4} value={reason} disabled={busy} onChange={e=>setReason(e.target.value)}/></label>
       <label>{t.confirm}<input required value={confirmation} maxLength={100} disabled={busy} onChange={e=>setConfirmation(e.target.value)}/></label>
+      {(a.details.country||"AF")!=="AF"&&<p role="status">{locale==="en"?"International activation is not yet available.":locale==="ps-AF"?"نړیوال فعالول لا شوني نه دي.":"فعال‌سازی بین‌المللی هنوز در دسترس نیست."}</p>}
       {decision==="approve"&&<label className="own-check"><input type="checkbox" checked={checked} disabled={busy} onChange={e=>setChecked(e.target.checked)}/>{t.evidence}</label>}
-      <button type="submit" className="btn btn-primary" disabled={busy||reason.trim().length<5||confirmation.trim()!==a.details.displayName||(decision==="approve"&&(!checked||!a.applicantVerified))}>{t.submit}</button>
+      <button type="submit" className="btn btn-primary" disabled={busy||reason.trim().length<5||confirmation.trim()!==a.details.displayName||(decision==="approve"&&(!checked||!a.applicantVerified||(a.details.country||"AF")!=="AF"))}>{t.submit}</button>
      </form>:<p>{t.locked}</p>}
     </>}
    </section>
