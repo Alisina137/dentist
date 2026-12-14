@@ -1,0 +1,3 @@
+# Render API startup hardening
+
+Observed: successful Render build but runtime stalls before port bind while launching tsx. The source already listens on PORT/0.0.0.0. No definitive root cause of the stall is available from the failed instance's logs. To eliminate runtime TypeScript transformation overhead, existing Render build command (API typecheck) now emits JavaScript for API and database packages. The existing start command invokes Node with an explicit conditional workspace export. CI uses the same start command for HTTP integration; local dev retains tsx. Startup diagnostics contain fixed stages only, no secrets. No role, clinical gate, schema, payment or deployment plan change.

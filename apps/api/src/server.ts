@@ -48,6 +48,7 @@ import { BoundedShutdown } from "./phase33-shutdown.js";
 
 // Stop production startup before any HTTP listener or booking worker exists.
 assertProductionConfiguration();
+console.info("[startup] configuration accepted; registering HTTP routes");
 
 const app = express();
 let draining=false;
@@ -300,6 +301,7 @@ app.use((error: unknown, _req: Request, res: Response, _next: NextFunction) => {
 });
 
 const port = Number(process.env.PORT || "4000");
+console.info("[startup] opening HTTP listener");
 const server = app.listen(port, "0.0.0.0", () => {
   console.info("DandanLink API listening on port " + port);
 });

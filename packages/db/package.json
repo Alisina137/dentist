@@ -4,8 +4,14 @@
   "version": "0.1.0",
   "type": "module",
   "exports": {
-    ".": "./src/client.ts",
-    "./schema": "./src/schema.ts"
+    ".": {
+      "dandanlink-compiled": "./dist/client.js",
+      "default": "./src/client.ts"
+    },
+    "./schema": {
+      "dandanlink-compiled": "./dist/schema.js",
+      "default": "./src/schema.ts"
+    }
   },
   "scripts": {
     "migrate": "tsx src/migrate.ts",
